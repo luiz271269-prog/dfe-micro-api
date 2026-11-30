@@ -205,7 +205,7 @@ export default function Cobrancas() {
 
       <Tabs value={aba} onValueChange={setAba}>
         <TabsList>
-          <TabsTrigger value="cobrancas" className="gap-2 bg-[#0c1f49]">
+          <TabsTrigger value="cobrancas" className="gap-2 bg-[#0f275b] text-[hsl(var(--card))]">
             Cobranças
             <span className="text-[10px] px-1.5 py-0.5 rounded-full bg-muted">{titulos.length}</span>
           </TabsTrigger>
