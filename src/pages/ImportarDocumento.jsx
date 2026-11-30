@@ -1,4 +1,5 @@
 import { useState, useEffect, useRef } from 'react';
+import { useNavigate } from 'react-router-dom';
 import { useQueryClient } from '@tanstack/react-query';
 import { base44 } from '@/api/base44Client';
 import useArquivoIdentificacao from '@/components/importar/useArquivoIdentificacao';
@@ -12,7 +13,7 @@ import { arquivoDoLote } from '@/lib/papelImportacao';
 import validarLeituraImportacao from '@/lib/validarLeituraImportacao';
 import { processDocument } from '@/functions/processDocument';
 
-import { Upload, FileText, ShoppingCart, CreditCard, Hammer, Users, Landmark, Receipt, CheckCircle, AlertTriangle, XIcon, Calendar, Wallet, Trash2 } from 'lucide-react';
+import { Upload, FileText, ShoppingCart, CreditCard, Hammer, Users, Landmark, Receipt, CheckCircle, AlertTriangle, XIcon, Calendar, Wallet, Trash2, ArrowLeft } from 'lucide-react';
 import { deduplicarImportacoes } from '@/functions/deduplicarImportacoes';
 
 import { deduplicateRecords } from '@/lib/deduplicationEngine';
@@ -85,6 +86,9 @@ export default function ImportarDocumento() {
   const [loteResultado,setLoteResultado] = useState(null);
   const urlParams = new URLSearchParams(window.location.search);
   const preselected = urlParams.get('tipo');
+  // Tela de origem: quando a importação é aberta por um módulo, o usuário volta para lá ao concluir.
+  const retorno = urlParams.get('retorno');
+  const navigate = useNavigate();
 
   const [selectedType, setSelectedType] = useState(preselected || null);
   const [empresaFonte, setEmpresaFonte] = useState('NeuralTec');
@@ -572,6 +576,7 @@ export default function ImportarDocumento() {
   return (
     <div className="p-4 lg:px-6 lg:py-6 max-w-[1600px] mx-auto">
       <PageHeader title="Importar Documento" subtitle="Extração de dados financeiros com IA · deduplicação automática">
+        {retorno && <Button variant="outline" size="sm" onClick={() => navigate(retorno)} className="gap-2"><ArrowLeft className="w-3.5 h-3.5" /> Voltar</Button>}
         <Button variant="outline" size="sm" onClick={handleDedupManual} disabled={dedupRunning} className="gap-2">
           {dedupRunning ?
           <><div className="w-3 h-3 border-2 border-primary/30 border-t-primary rounded-full animate-spin" /> Limpando…</> :
@@ -633,7 +638,10 @@ export default function ImportarDocumento() {
       </div>
 
       {step === 4 ?
-      (loteResultado ? <><ResumoImportacao batchId={loteResultado.id} tipo={loteResultado.batch_type} onNova={reset}/>{loteResultado.batch_type === 'boletos_liquidados' && <><ConferenciaBoletos key={loteResultado.id} loteId={loteResultado.id} /><ConciliacaoRecebimentos arquivoHash={loteResultado.file_hash} /></>}</> : <div className="rounded-xl border bg-card p-5"><p>Revisão histórica registrada. Pagamentos e vínculos preservados.</p><Button className="mt-3" onClick={reset}>Nova importação</Button></div>) :
+      (<div>
+        {loteResultado ? <><ResumoImportacao batchId={loteResultado.id} tipo={loteResultado.batch_type} onNova={reset}/>{loteResultado.batch_type === 'boletos_liquidados' && <><ConferenciaBoletos key={loteResultado.id} loteId={loteResultado.id} /><ConciliacaoRecebimentos arquivoHash={loteResultado.file_hash} /></>}</> : <div className="rounded-xl border bg-card p-5"><p>Revisão histórica registrada. Pagamentos e vínculos preservados.</p><Button className="mt-3" onClick={reset}>Nova importação</Button></div>}
+        {retorno && <Button className="mt-4 gap-2" onClick={() => navigate(retorno)}><ArrowLeft className="w-4 h-4" /> Concluir e voltar</Button>}
+      </div>) :
 
       <div className="grid grid-cols-1 lg:grid-cols-[260px_1fr] gap-6 mb-8">
           {/* Tipo de documento */}

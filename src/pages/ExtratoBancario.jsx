@@ -15,6 +15,7 @@ import { Select, SelectTrigger, SelectValue, SelectContent, SelectItem } from '@
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Label } from '@/components/ui/label';
 import PageHeader from '../components/shared/PageHeader';
+import BotaoImportar from '@/components/importar/BotaoImportar';
 import SortableTh from '../components/shared/SortableTh';
 import ComprovantePicker from '../components/shared/ComprovantePicker';
 import SeletorClassificacao from '../components/shared/SeletorClassificacao';
@@ -252,6 +253,7 @@ export default function ExtratoBancario() {
     <div className="p-3 sm:p-4 lg:px-6 lg:py-6 max-w-[1600px] mx-auto">
       <PageHeader title="Extrato Bancário" subtitle="NeuralTec · Sicredi 36092-2">
         <div className="flex gap-2 flex-wrap w-full md:w-auto">
+          <BotaoImportar tipo="extrato_bancario" />
           <Button onClick={() => setShowForm(true)} className="gap-2 flex-1 md:flex-none" size="sm">
             <Plus className="w-4 h-4" /> Novo
           </Button>

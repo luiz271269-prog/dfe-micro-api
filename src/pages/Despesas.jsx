@@ -12,6 +12,7 @@ import { Select, SelectTrigger, SelectValue, SelectContent, SelectItem } from '@
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Label } from '@/components/ui/label';
 import PageHeader from '../components/shared/PageHeader';
+import BotaoImportar from '@/components/importar/BotaoImportar';
 import StatusBadge from '../components/shared/StatusBadge';
 import SortableTh from '../components/shared/SortableTh';
 import useTableSort from '@/hooks/useTableSort';
@@ -136,6 +137,7 @@ export default function Despesas() {
   return (
     <div className="p-4 lg:px-6 lg:py-6 max-w-[1600px] mx-auto">
       <PageHeader title="Despesas Operacionais" subtitle="Controle de gastos e despesas fixas/variáveis">
+        <BotaoImportar tipo="despesas_operacionais" />
         <MonthNavigator
           selectedMonth={selectedMonth}
           onSelectMonth={setSelectedMonth}

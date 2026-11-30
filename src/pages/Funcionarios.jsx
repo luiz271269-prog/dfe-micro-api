@@ -14,6 +14,7 @@ import { Label } from '@/components/ui/label';
 import { Input } from '@/components/ui/input';
 import { Select, SelectTrigger, SelectValue, SelectContent, SelectItem } from '@/components/ui/select';
 import PageHeader from '../components/shared/PageHeader';
+import BotaoImportar from '@/components/importar/BotaoImportar';
 import FeriasSection from '../components/funcionarios/FeriasSection';
 import RelatorioPixFuncionarios from '../components/funcionarios/RelatorioPixFuncionarios';
 import ControleFerias from '../components/funcionarios/ControleFerias';
@@ -430,6 +431,7 @@ export default function Funcionarios() {
         )}
         {activeTab === 'folha' && (
           <div className="flex gap-2 flex-wrap">
+            <BotaoImportar tipo="folha_pagamento" />
             <Button variant="outline" onClick={handleGerarFolhas} disabled={gerando} className="gap-2">
               {gerando ? (
                 <><div className="w-3 h-3 border-2 border-primary/30 border-t-primary rounded-full animate-spin" /> Gerando...</>

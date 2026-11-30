@@ -9,6 +9,7 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/u
 import { Select, SelectTrigger, SelectValue, SelectContent, SelectItem } from '@/components/ui/select';
 import { Label } from '@/components/ui/label';
 import PageHeader from '../components/shared/PageHeader';
+import BotaoImportar from '@/components/importar/BotaoImportar';
 import IntegradosModuloPanel from '@/components/integracoes/IntegradosModuloPanel';
 import StatusBadge from '../components/shared/StatusBadge';
 import SortableTh from '../components/shared/SortableTh';
@@ -184,6 +185,7 @@ export default function Cobrancas() {
   return (
     <div className="p-4 lg:px-6 lg:py-6 max-w-[1600px] mx-auto">
       <PageHeader title="Cobranças Sicredi" subtitle="Gestão de títulos e boletos">
+        <BotaoImportar tipo="boletos_liquidados" />
         <MonthNavigator
           selectedMonth={selectedMonth}
           onSelectMonth={setSelectedMonth}

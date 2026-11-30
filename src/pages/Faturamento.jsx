@@ -10,6 +10,7 @@ import { Select, SelectTrigger, SelectValue, SelectContent, SelectItem } from '@
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Label } from '@/components/ui/label';
 import PageHeader from '../components/shared/PageHeader';
+import BotaoImportar from '@/components/importar/BotaoImportar';
 import IntegradosModuloPanel from '@/components/integracoes/IntegradosModuloPanel';
 import StatusBadge from '../components/shared/StatusBadge';
 import { formatCurrency, formatDate } from '../lib/formatters';
@@ -193,6 +194,8 @@ export default function Faturamento() {
   return (
     <div className="p-4 lg:px-6 lg:py-6 max-w-[1600px] mx-auto">
       <PageHeader title="Faturamento" subtitle="Notas Fiscais e Contratos de Intermediação">
+        <BotaoImportar tipo="relatorio_vendas_detalhado" />
+        <BotaoImportar tipo="relatorio_nfs" />
         <MonthNavigator
           selectedMonth={selectedMonth}
           onSelectMonth={setSelectedMonth}

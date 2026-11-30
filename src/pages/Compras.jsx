@@ -11,6 +11,7 @@ import { Select, SelectTrigger, SelectValue, SelectContent, SelectItem } from '@
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Label } from '@/components/ui/label';
 import PageHeader from '../components/shared/PageHeader';
+import BotaoImportar from '@/components/importar/BotaoImportar';
 import IntegradosModuloPanel from '@/components/integracoes/IntegradosModuloPanel';
 import StatusBadge from '../components/shared/StatusBadge';
 import SortableTh from '../components/shared/SortableTh';
@@ -214,6 +215,7 @@ export default function Compras() {
       <PageHeader grupo="compras" title="Compras & Despesas" subtitle="Gestão de aquisições, despesas operacionais e boletos a vencer">
         {activeTab === 'compras' && (
           <>
+            <BotaoImportar tipo="compras_fornecedor" />
             <Button asChild variant="outline" className="gap-2">
               <Link to="/produtos?tab=fornecedores"><Building2 className="w-4 h-4" /> Fornecedores</Link>
             </Button>

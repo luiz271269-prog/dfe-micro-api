@@ -9,6 +9,7 @@ import { Label } from '@/components/ui/label';
 import { Input } from '@/components/ui/input';
 import { Select, SelectTrigger, SelectValue, SelectContent, SelectItem } from '@/components/ui/select';
 import PageHeader from '../components/shared/PageHeader';
+import BotaoImportar from '@/components/importar/BotaoImportar';
 import ConciliacaoCartoes from '../components/cartoes/ConciliacaoCartoes';
 import DeduplicarCartoesButton from '../components/cartoes/DeduplicarCartoesButton';
 import ReparoCartoesButton from '../components/cartoes/ReparoCartoesButton';
@@ -301,6 +302,7 @@ export default function Cartoes() {
   return (
     <div className="lg:px-6 lg:py-6 max-w-[1600px] mx-auto px-4 py-1">
       <PageHeader title="Cartões de Crédito" subtitle={`${cartoesAgrupados.length} cartões cadastrados`}>
+        <BotaoImportar tipo="fatura_cartao" />
         <MonthNavigator
           selectedMonth={selectedMonth}
           onSelectMonth={setSelectedMonth}

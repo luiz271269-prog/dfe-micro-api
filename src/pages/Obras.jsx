@@ -8,6 +8,7 @@ import { Select, SelectTrigger, SelectValue, SelectContent, SelectItem } from '@
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Label } from '@/components/ui/label';
 import PageHeader from '../components/shared/PageHeader';
+import BotaoImportar from '@/components/importar/BotaoImportar';
 import SortableTh from '../components/shared/SortableTh';
 import useTableSort from '@/hooks/useTableSort';
 import SeletorClassificacao from '../components/shared/SeletorClassificacao';
@@ -203,6 +204,7 @@ export default function Obras() {
   return (
     <div className="p-4 lg:px-6 lg:py-6 max-w-[1600px] mx-auto">
       <PageHeader grupo="obras" title="Obras e Reformas" subtitle="Controle de despesas por local e profissional">
+        <BotaoImportar tipo="obra_reforma" />
         <MonthNavigator
           selectedMonth={selectedMonth}
           onSelectMonth={setSelectedMonth}
