@@ -2,16 +2,10 @@ import { useEffect, useState } from 'react';
 import { FileImage } from 'lucide-react';
 import { base44 } from '@/api/base44Client';
 import { situacaoFatura } from '@/lib/faturaCarteira';
+import { bandeiraCartao } from '@/lib/bandeirasCartao';
 import { formatCurrency, formatDate } from '../../lib/formatters';
 
-// Gradiente + logomarca real por bandeira/banco
-const BANDEIRAS = {
-  Sicoob: { gradient: 'from-teal-600 to-teal-800', logo: 'https://logo.clearbit.com/sicoob.com.br', text: 'text-teal-700', dot: 'bg-teal-600' },
-  Sicredi: { gradient: 'from-green-500 to-green-700', logo: 'https://logo.clearbit.com/sicredi.com.br', text: 'text-green-700', dot: 'bg-green-600' },
-  Acentra: { gradient: 'from-orange-400 to-orange-600', logo: 'https://logo.clearbit.com/acentra.coop.br', text: 'text-orange-600', dot: 'bg-orange-500' },
-  Magalu: { gradient: 'from-blue-500 to-blue-700', logo: 'https://logo.clearbit.com/magazineluiza.com.br', text: 'text-blue-700', dot: 'bg-blue-600' },
-  default: { gradient: 'from-slate-500 to-slate-700', logo: null, text: 'text-slate-700', dot: 'bg-slate-500' },
-};
+// Gradiente + logomarca real por bandeira/banco (fonte única: @/lib/bandeirasCartao)
 
 const STATUS_PILL = {
   aberta: { label: 'Aberta', cls: 'bg-white/25 text-white' },
@@ -21,7 +15,7 @@ const STATUS_PILL = {
 
 export default function CartaoCalendarioCard({ cartao, fatura, arquivo, semFaturaTexto, faturasCount, isExpanded, onToggle, onViewFile }) {
   const c = cartao;
-  const b = BANDEIRAS[c.bandeira] || BANDEIRAS.default;
+  const b = bandeiraCartao(c.bandeira);
   const dia = Number((fatura?.data_vencimento || '').slice(8, 10)) || c.dia_vencimento;
   const situacao = fatura ? situacaoFatura(fatura) : null;
   const pill = situacao ? { label: situacao.inconsistencia_historica ? `${situacao.liquidacao} · Revisar` : situacao.liquidacao, cls: situacao.inconsistencia_historica ? 'bg-warning text-warning-foreground' : situacao.liquidacao === 'Quitada' ? STATUS_PILL.paga_total.cls : STATUS_PILL.aberta.cls } : null;
