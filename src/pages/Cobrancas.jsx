@@ -168,7 +168,7 @@ export default function Cobrancas() {
   // Vincula o WhatsApp a todos os títulos do mesmo cliente
   async function vincularTelefoneCliente(cliente, tel) {
     await base44.entities.TituloCobranca.updateMany({ cliente }, { $set: { cliente_telefone: tel } });
-    setTitulos(prev => prev.map(t => t.cliente === cliente ? { ...t, cliente_telefone: tel } : t));
+    setTitulos((prev) => prev.map((t) => t.cliente === cliente ? { ...t, cliente_telefone: tel } : t));
   }
 
 
@@ -205,7 +205,7 @@ export default function Cobrancas() {
 
       <Tabs value={aba} onValueChange={setAba}>
         <TabsList>
-          <TabsTrigger value="cobrancas" className="gap-2">
+          <TabsTrigger value="cobrancas" className="gap-2 bg-[#0c1f49]">
             Cobranças
             <span className="text-[10px] px-1.5 py-0.5 rounded-full bg-muted">{titulos.length}</span>
           </TabsTrigger>
@@ -230,18 +230,18 @@ export default function Cobrancas() {
         <TabsContent value="cobrancas" className="mt-4">
       {/* Alerta */}
       {alertas.length > 0 &&
-      <div className="bg-amber-50 border border-amber-200 rounded-xl mb-6 flex items-start gap-3 px-4 py-5">
+          <div className="bg-amber-50 border border-amber-200 rounded-xl mb-6 flex items-start gap-3 px-4 py-5">
           <AlertTriangle className="w-5 h-5 text-amber-600 mt-0.5 shrink-0" />
           <div>
             <p className="text-sm font-semibold text-amber-800">Vencimentos nos próximos 7 dias ({alertas.length})</p>
             <div className="mt-1 flex flex-wrap gap-2">
               {alertas.map((a) =>
-            <span key={a.id} className="text-xs bg-amber-100 text-amber-700 px-2 py-0.5 rounded-full">{a.cliente} — {formatCurrency(a.valor_titulo)} — {formatDate(a.data_vencimento)}</span>
-            )}
+                <span key={a.id} className="text-xs bg-amber-100 text-amber-700 px-2 py-0.5 rounded-full">{a.cliente} — {formatCurrency(a.valor_titulo)} — {formatDate(a.data_vencimento)}</span>
+                )}
             </div>
           </div>
         </div>
-      }
+          }
 
       {/* Summary */}
       <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 mb-6">
@@ -254,28 +254,28 @@ export default function Cobrancas() {
       <div className="flex flex-wrap items-center gap-3 mb-6 bg-[hsl(var(--border))]">
         <div className="flex rounded-lg border overflow-hidden">
           {[
-          { key: 'todos', label: 'Todos' },
-          { key: 'abertos', label: 'Em Aberto' },
-          { key: 'semana', label: 'Vencendo esta semana', highlight: true },
-          { key: 'vencidos', label: 'Vencidos' },
-          { key: 'pagos', label: 'Pagos' }].
-          map((f) => {
-            const isActive = quickFilter === f.key;
-            const baseClass = isActive ?
-            f.highlight ? 'bg-red-600 text-white' : 'bg-primary text-primary-foreground' :
-            f.highlight ? 'bg-red-50 text-red-700 hover:bg-red-100' : 'bg-card text-muted-foreground hover:bg-muted';
-            return (
-              <button
-                key={f.key}
-                onClick={() => setQuickFilter(f.key)}
-                className={`text-xs font-semibold transition-colors flex items-center gap-1.5 opacity-65 py-1 px-5 my-2 rounded-md text-[hsl(var(--destructive))] ${baseClass}`}>
+              { key: 'todos', label: 'Todos' },
+              { key: 'abertos', label: 'Em Aberto' },
+              { key: 'semana', label: 'Vencendo esta semana', highlight: true },
+              { key: 'vencidos', label: 'Vencidos' },
+              { key: 'pagos', label: 'Pagos' }].
+              map((f) => {
+                const isActive = quickFilter === f.key;
+                const baseClass = isActive ?
+                f.highlight ? 'bg-red-600 text-white' : 'bg-primary text-primary-foreground' :
+                f.highlight ? 'bg-red-50 text-red-700 hover:bg-red-100' : 'bg-card text-muted-foreground hover:bg-muted';
+                return (
+                  <button
+                    key={f.key}
+                    onClick={() => setQuickFilter(f.key)}
+                    className={`text-xs font-semibold transition-colors flex items-center gap-1.5 opacity-65 py-1 px-5 my-2 rounded-md text-[hsl(var(--destructive))] ${baseClass}`}>
                 
                 {f.highlight && <AlertTriangle className="w-3 h-3" />}
                 {f.label}
                 <span className={`text-[10px] px-1.5 py-0.5 rounded-full ${isActive ? 'bg-white/20' : f.highlight ? 'bg-red-200' : 'bg-muted'}`}>{countByStatus[f.key]}</span>
               </button>);
 
-          })}
+              })}
         </div>
         <div className="relative flex-1 min-w-[200px] max-w-sm">
           <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" />
@@ -301,22 +301,22 @@ export default function Cobrancas() {
             </thead>
             <tbody>
               {loading ?
-              <tr><td colSpan={8} className="text-center py-12 text-muted-foreground">Carregando...</td></tr> :
-              sorted.length === 0 ?
-              <tr><td colSpan={8} className="text-center py-12 text-muted-foreground">Nenhum título encontrado</td></tr> :
+                  <tr><td colSpan={8} className="text-center py-12 text-muted-foreground">Carregando...</td></tr> :
+                  sorted.length === 0 ?
+                  <tr><td colSpan={8} className="text-center py-12 text-muted-foreground">Nenhum título encontrado</td></tr> :
 
-              sorted.map((t) => {
-                const dias = diasAteVenc(t.data_vencimento);
-                const status = effectiveStatus(t);
-                const vencida = status === 'vencido';
-                const vencendoCritico = status !== 'pago' && dias !== null && dias >= 0 && dias <= 3;
-                const rowClass = vencida ?
-                'bg-red-50 hover:bg-red-100 border-l-4 border-l-red-600' :
-                vencendoCritico ?
-                'bg-red-100/70 hover:bg-red-100 border-l-4 border-l-red-600' :
-                `${statusRowColors[status] || ''} hover:brightness-95`;
-                return (
-                  <tr key={t.id} className={`border-b transition-colors ${rowClass}`}>
+                  sorted.map((t) => {
+                    const dias = diasAteVenc(t.data_vencimento);
+                    const status = effectiveStatus(t);
+                    const vencida = status === 'vencido';
+                    const vencendoCritico = status !== 'pago' && dias !== null && dias >= 0 && dias <= 3;
+                    const rowClass = vencida ?
+                    'bg-red-50 hover:bg-red-100 border-l-4 border-l-red-600' :
+                    vencendoCritico ?
+                    'bg-red-100/70 hover:bg-red-100 border-l-4 border-l-red-600' :
+                    `${statusRowColors[status] || ''} hover:brightness-95`;
+                    return (
+                      <tr key={t.id} className={`border-b transition-colors ${rowClass}`}>
                     <td className={`px-4 py-3 font-medium ${vencendoCritico ? 'text-red-800' : ''}`}>{t.nosso_numero}</td>
                     <td className={`px-4 py-3 ${vencendoCritico ? 'text-red-800 font-semibold' : ''}`}>
                       <div className="flex items-center gap-2">{t.cliente}<MensagemLink phone={t.cliente_telefone} compact onVincular={(tel) => vincularTelefoneCliente(t.cliente, tel)} /></div>
@@ -324,10 +324,10 @@ export default function Cobrancas() {
                     <td className={`px-4 py-3 whitespace-nowrap ${vencendoCritico ? 'text-red-700 font-bold' : ''}`}>
                       {formatDate(t.data_vencimento)}
                       {(vencida || vencendoCritico) &&
-                      <span className="ml-2 text-[10px] bg-red-600 text-white px-1.5 py-0.5 rounded-full font-bold">
+                          <span className="ml-2 text-[10px] bg-red-600 text-white px-1.5 py-0.5 rounded-full font-bold">
                           {vencida ? `${Math.abs(dias)}d vencida` : dias === 0 ? 'HOJE' : `${dias}d`}
                         </span>
-                      }
+                          }
                     </td>
                     <td className="px-4 py-3">{t.parcela_numero && t.parcela_total ? `${t.parcela_numero}/${t.parcela_total}` : '—'}</td>
                     <td className="px-4 py-3 text-right font-semibold tabular-nums">{formatCurrency(t.valor_titulo)}</td>
@@ -335,21 +335,21 @@ export default function Cobrancas() {
                     <td className="px-4 py-3 text-center"><StatusBadge status={status} /></td>
                     <td className="px-4 py-3 text-center">
                       {t.status !== 'pago' ?
-                      <Button size="sm" variant="outline" className="gap-1 h-7 text-xs" onClick={() => setBaixaId(t.id)}>
+                          <Button size="sm" variant="outline" className="gap-1 h-7 text-xs" onClick={() => setBaixaId(t.id)}>
                           <Check className="w-3 h-3" /> Baixa
                         </Button> :
 
-                      <span className="text-xs text-green-600">{formatDate(t.data_pagamento)}</span>
-                      }
+                          <span className="text-xs text-green-600">{formatDate(t.data_pagamento)}</span>
+                          }
                       {user?.role === 'admin' && t.nota_fiscal_id && <Button size="sm" variant="ghost" className="ml-1 h-7 text-xs" onClick={() => setEditarTituloId(t.id)}>Editar parcelas</Button>}
                     </td>
                   </tr>);
 
-              })
-              }
+                  })
+                  }
             </tbody>
             {filtered.length > 0 &&
-            <tfoot>
+                <tfoot>
                 <tr className="border-t-2 bg-muted/30">
                   <td colSpan={4} className="px-4 py-3 font-semibold">Total ({filtered.length})</td>
                   <td className="px-4 py-3 text-right font-bold">{formatCurrency(totalEmitido)}</td>
@@ -357,7 +357,7 @@ export default function Cobrancas() {
                   <td colSpan={2}></td>
                 </tr>
               </tfoot>
-            }
+                }
           </table>
         </div>
       </div>
@@ -366,7 +366,7 @@ export default function Cobrancas() {
 
       {editarTituloId && <EditarParcelasReceberDialog tituloId={editarTituloId} onClose={() => setEditarTituloId(null)} onSaved={() => window.dispatchEvent(new Event('neuralfinRefresh'))} />}
       {/* Dar baixa modal */}
-      {baixaId && titulos.find(t => t.id === baixaId) && <RecebimentoBancoDialog titulo={titulos.find(t => t.id === baixaId)} onClose={() => setBaixaId(null)} onSaved={loadData} />}
+      {baixaId && titulos.find((t) => t.id === baixaId) && <RecebimentoBancoDialog titulo={titulos.find((t) => t.id === baixaId)} onClose={() => setBaixaId(null)} onSaved={loadData} />}
 
       {/* Form */}
       <Dialog open={showForm} onOpenChange={setShowForm}>
