@@ -10,6 +10,18 @@ export default async function salvarImportacao({tipo,records,file,fileUri,fileHa
     const soma=lancs.reduce((s,r)=>s+Number(r.valor||0),0);
     if(Math.abs(soma-Number(fatura.valor_total))>0.02)throw new Error('Seleção da composição não fecha com o total da fatura. Revise antes de salvar.');
     if(!rows.some(r=>r.__type==='FaturaCartao'))rows.unshift(fatura);
+    // O mesmo documento não pode ser importado para bandeiras diferentes.
+    if(fileHash){
+      const lotes=await base44.entities.ImportBatch.filter({file_hash:fileHash},{limit:50});
+      const ids=lotes.items.map(b=>b.id);
+      const importadas=ids.length?await base44.entities.FaturaCartao.filter({import_batch_id:{$in:ids}},{limit:50}):{items:[]};
+      const divergente=importadas.items.find(f=>f.conta_cartao_id&&f.conta_cartao_id!==fatura.conta_cartao_id);
+      if(divergente){
+        const cartoes=await base44.entities.ContaCartao.list();
+        const nome=cartoes.find(c=>c.id===divergente.conta_cartao_id)?.nome||'outro cartão';
+        throw new Error(`Este arquivo já foi importado como fatura do cartão ${nome}. O mesmo documento não pode ser importado para bandeiras diferentes.`);
+      }
+    }
   }
   const lotes = [];
   if (tipo === 'relatorio_vendas_detalhado') {

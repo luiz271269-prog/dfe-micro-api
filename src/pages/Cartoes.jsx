@@ -45,6 +45,11 @@ const SEED_CARDS = [
 { nome: 'Magalu / LuizaCred', bandeira: 'Magalu', titular: 'pessoal', tipo: 'pessoal', dia_vencimento: 27, empresa_vinculada: 'pessoal', conta_bancaria_pagamento: 'Sicredi 36092-2', is_ativo: true }];
 
 
+// O calendário é controlado pelo mês de VENCIMENTO da fatura, não pelo mês de referência (competência).
+function mesVencimento(f) {
+  return (f.data_vencimento || '').slice(0, 7) || f.mes_referencia || '';
+}
+
 // Pagamento da fatura do mês anterior (crédito no cartão) — não é despesa real, não deve entrar em totais
 function isPagamentoFatura(l) {
   const desc = `${l.estabelecimento || ''} ${l.observacao || ''}`.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
@@ -170,15 +175,17 @@ export default function Cartoes() {
 
   const monthTotals = useMemo(() => {
     const t = {};
-    ALL_MONTHS.forEach((m) => {
-      t[m] = faturas.filter((f) => f.mes_referencia === m).reduce((s, f) => s + (f.valor_total || 0), 0);
+    ALL_MONTHS.forEach((m) => { t[m] = 0; });
+    faturas.forEach((f) => {
+      const m = mesVencimento(f);
+      if (m) t[m] = (t[m] || 0) + (f.valor_total || 0);
     });
     return t;
   }, [faturas]);
 
   const filteredFaturas = useMemo(() => {
-    if (isAnnual) return faturas.filter((f) => f.mes_referencia?.slice(0, 4) === selectedMonth.slice(0, 4));
-    return faturas.filter((f) => f.mes_referencia === selectedMonth);
+    if (isAnnual) return faturas.filter((f) => mesVencimento(f).slice(0, 4) === selectedMonth.slice(0, 4));
+    return faturas.filter((f) => mesVencimento(f) === selectedMonth);
   }, [faturas, selectedMonth, isAnnual]);
 
   // Agrupa cartões duplicados (mesmo nome criado por usuários diferentes) — soma faturas de todos os ids
@@ -194,6 +201,22 @@ export default function Cartoes() {
     }
     return Array.from(map.values()).sort((a, b) => (a.dia_vencimento || 0) - (b.dia_vencimento || 0));
   }, [cartoes]);
+
+  // Uma peça por fatura do mês de vencimento: nenhuma fatura fica escondida atrás de outra do mesmo cartão.
+  const tilesCalendario = useMemo(() => {
+    const tiles = [];
+    for (const c of cartoesAgrupados) {
+      const faturasDoCartao = filteredFaturas.filter((f) => c.ids.includes(f.conta_cartao_id));
+      if (!faturasDoCartao.length) {
+        tiles.push({ cartao: c, fatura: null, dia: c.dia_vencimento || 0 });
+        continue;
+      }
+      for (const f of faturasDoCartao) {
+        tiles.push({ cartao: c, fatura: f, dia: Number((f.data_vencimento || '').slice(8, 10)) || c.dia_vencimento || 0 });
+      }
+    }
+    return tiles.sort((a, b) => a.dia - b.dia || (a.cartao.nome || '').localeCompare(b.cartao.nome || ''));
+  }, [cartoesAgrupados, filteredFaturas]);
 
   function getCardFaturas(cardIdOrIds) {
     const ids = Array.isArray(cardIdOrIds) ? cardIdOrIds : [cardIdOrIds];
@@ -278,7 +301,7 @@ export default function Cartoes() {
         <button type="button" className="text-left" onClick={() => setDetalheTotal('ativos')} aria-label="Ver lançamentos dos cartões ativos"><GradientCard title="Cartões Ativos" value={cartoes.filter((c) => c.is_ativo).length} sub={`${cartoes.length} cadastrados · Ver lançamentos`} icon={CreditCard} gradient="blue" /></button>
       </div>
 
-      <p className="mb-5 text-xs text-muted-foreground">Clique nos totais para investigar e comparar lançamentos e documentos. Abra uma fatura no calendário para editar e acessar as ações de pagamento. Documento vinculado identifica a compra ou despesa; não significa que a fatura foi paga.</p>
+      <p className="mb-5 text-xs text-muted-foreground">Clique nos totais para investigar e comparar lançamentos e documentos. Abra uma fatura no calendário para editar e acessar as ações de pagamento. Documento vinculado identifica a compra ou despesa; não significa que a fatura foi paga. O calendário é controlado pelo mês de vencimento: cada fatura aparece na sua própria data, mesmo quando o mês de referência é diferente.</p>
 
       {detalheTotal && <CartoesTotaisDialog key={`${detalheTotal}-${selectedMonth}-${isAnnual}`} modo={detalheTotal} mes={selectedMonth} anual={isAnnual} fechar={() => setDetalheTotal(null)}/>}
 
@@ -288,34 +311,29 @@ export default function Cartoes() {
           <Calendar className="w-4 h-4" /> Calendário de Vencimentos
         </p>
         <div className="flex flex-wrap gap-3 items-start">
-          {cartoesAgrupados.map((c) => {
-            const cardFaturas = getCardFaturas(c.ids);
-            // Só a fatura do período selecionado: sem fatura no mês, o cartão não herda a do mês anterior.
-            const latestFat = cardFaturas[0] || null;
-            const arquivo = latestFat ? getFaturaArquivo(latestFat) : null;
-            const faturasCount = cardFaturas.length;
+          {tilesCalendario.map(({ cartao: c, fatura: f }) => {
+            const arquivo = f ? getFaturaArquivo(f) : null;
+            const faturasCount = filteredFaturas.filter((x) => c.ids.includes(x.conta_cartao_id)).length;
+            const aberto = expandedCard === c.id && (f ? expandedFatura === f.id : !expandedFatura);
             return (
               <CartaoCalendarioCard
-                key={c.id}
+                key={f ? f.id : c.id}
                 cartao={c}
-                latestFat={latestFat}
+                fatura={f}
                 arquivo={arquivo}
                 semFaturaTexto={isAnnual ? `Sem fatura em ${selectedMonth.slice(0, 4)}` : `Sem fatura em ${selectedMonth}`}
                 faturasCount={faturasCount}
-                isExpanded={expandedCard === c.id}
+                isExpanded={aberto}
                 onToggle={() => {
-                  if (expandedCard === c.id) {
+                  if (aberto) {
                     setExpandedCard(null);
                     setExpandedFatura(null);
                   } else {
                     setExpandedCard(c.id);
-                    const firstFat = getCardFaturas(c.ids)[0];
-                    if (firstFat) setExpandedFatura(firstFat.id);
+                    setExpandedFatura(f ? f.id : null);
                   }
                 }}
                 onViewFile={abrirArquivo} />);
-
-
           })}
         </div>
       </div>

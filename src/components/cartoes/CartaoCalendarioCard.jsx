@@ -19,10 +19,11 @@ const STATUS_PILL = {
   vencida: { label: 'Vencida', cls: 'bg-red-100 text-red-700' },
 };
 
-export default function CartaoCalendarioCard({ cartao, latestFat, arquivo, semFaturaTexto, faturasCount, isExpanded, onToggle, onViewFile }) {
+export default function CartaoCalendarioCard({ cartao, fatura, arquivo, semFaturaTexto, faturasCount, isExpanded, onToggle, onViewFile }) {
   const c = cartao;
   const b = BANDEIRAS[c.bandeira] || BANDEIRAS.default;
-  const situacao = latestFat ? situacaoFatura(latestFat) : null;
+  const dia = Number((fatura?.data_vencimento || '').slice(8, 10)) || c.dia_vencimento;
+  const situacao = fatura ? situacaoFatura(fatura) : null;
   const pill = situacao ? { label: situacao.inconsistencia_historica ? `${situacao.liquidacao} · Revisar` : situacao.liquidacao, cls: situacao.inconsistencia_historica ? 'bg-warning text-warning-foreground' : situacao.liquidacao === 'Quitada' ? STATUS_PILL.paga_total.cls : STATUS_PILL.aberta.cls } : null;
   const isImg = !!arquivo && /\.(png|jpe?g|webp|gif)(\?|$)/i.test(arquivo.nome || arquivo.url || '');
   // Miniatura: arquivos privados precisam de um link temporário.
@@ -46,7 +47,7 @@ export default function CartaoCalendarioCard({ cartao, latestFat, arquivo, semFa
         <div className="flex items-center gap-1.5 min-w-0">
           <span className="shrink-0 flex items-baseline gap-0.5 rounded-md border border-white/70 bg-white/15 px-1.5 py-0.5 leading-none">
             <span className="text-[8px] font-semibold text-white/80">dia</span>
-            <span className="text-[14px] font-extrabold text-white tabular-nums">{c.dia_vencimento}</span>
+            <span className="text-[14px] font-extrabold text-white tabular-nums">{dia}</span>
           </span>
           <span className="text-[8px] font-bold px-1.5 py-px rounded-full bg-white/90 text-slate-700 leading-tight shrink-0">
             {c.tipo === 'empresarial' ? 'Emp' : 'Pess'}
@@ -54,16 +55,16 @@ export default function CartaoCalendarioCard({ cartao, latestFat, arquivo, semFa
         </div>
         <p className="text-[11px] font-bold text-white leading-tight truncate mt-0.5" title={c.nome}>{c.nome}</p>
         <div className="flex-1" />
-        {latestFat ? (
+        {fatura ? (
           <>
             <div className="flex items-baseline gap-1.5 min-w-0">
               <p className="text-[15px] font-extrabold text-white tracking-tight tabular-nums whitespace-nowrap leading-none">
-                {formatCurrency(latestFat.valor_total)}
+                {formatCurrency(fatura.valor_total)}
               </p>
               {pill && <span className={`text-[8px] font-bold px-1.5 py-px rounded-full leading-tight shrink-0 ${pill.cls}`}>{pill.label}</span>}
             </div>
             <p className="text-[9px] text-white/90 tabular-nums mt-1 leading-tight truncate">
-              Venc. {formatDate(latestFat.data_vencimento)} · {latestFat.mes_referencia} · {faturasCount} fat.
+              Venc. {formatDate(fatura.data_vencimento)} · {fatura.mes_referencia} · {faturasCount} fat. no mês
             </p>
           </>
         ) : (
@@ -77,7 +78,7 @@ export default function CartaoCalendarioCard({ cartao, latestFat, arquivo, semFa
           <span
             role="button"
             tabIndex={0}
-            onClick={(e) => {e.stopPropagation();onViewFile(arquivo, `${c.nome} — ${latestFat?.mes_referencia}`);}}
+            onClick={(e) => {e.stopPropagation();onViewFile(arquivo, `${c.nome} — ${fatura?.mes_referencia}`);}}
             className="w-full flex-1 min-h-0 rounded-lg bg-white border border-slate-300 shadow-sm overflow-hidden flex items-center justify-center hover:scale-105 transition-transform"
             title="Ver fatura original">
             {thumb ? <img src={thumb} alt="Fatura" className="w-full h-full object-cover" /> : <FileImage className="w-4 h-4 text-slate-400" />}

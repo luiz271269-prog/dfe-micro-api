@@ -34,6 +34,17 @@ export async function persistirRegistro(base44,batch,r,b) {
     if(!p.natureza)p.natureza='pessoal';
   }
   if(tipo==='FaturaCartao'&&!p.conta_cartao_id)throw new Error('Selecione explicitamente o cartão da fatura.');
+  if(tipo==='FaturaCartao'&&batch.file_hash){
+    // O mesmo documento não pode gerar faturas em cartões (bandeiras) diferentes.
+    const lotes=await db.ImportBatch.filter({file_hash:batch.file_hash},{limit:50});
+    const outros=lotes.items.map(l=>l.id).filter(id=>id!==batch.id);
+    const jaImportadas=outros.length?await db.FaturaCartao.filter({import_batch_id:{$in:outros}},{limit:50}):{items:[]};
+    const divergente=jaImportadas.items.find(f=>f.conta_cartao_id&&f.conta_cartao_id!==p.conta_cartao_id);
+    if(divergente){
+      const outro=await db.ContaCartao.get(divergente.conta_cartao_id).catch(()=>null);
+      throw new Error(`Este arquivo já foi importado como fatura do cartão ${outro?.nome||divergente.conta_cartao_id}. O mesmo documento não pode ser importado para bandeiras diferentes.`);
+    }
+  }
   if(tipo==='LancamentoBancario'){
     if(!/^\d{4}-\d{2}-\d{2}$/.test(p.data||'')||p.data>new Date().toISOString().slice(0,10)||!Number.isFinite(p.valor)||!p.valor||!p.conta_bancaria||/agendad|proje[cç][aã]o|saldo anterior|a vencer/i.test(p.descricao||''))throw new Error('Somente movimentos contabilizados, identificados e não futuros são permitidos.');
     Object.assign(p,ajustarNaturezaImportacao(p).patch);

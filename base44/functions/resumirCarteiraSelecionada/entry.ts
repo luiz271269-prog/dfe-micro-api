@@ -19,7 +19,9 @@ export default async function(req) {
     const body = await req.json().catch(() => ({}));
     if (body.acao === 'liquidacoes' || body.acao === 'resumo_faturas') {
       if (body.acao === 'resumo_faturas' && (!/^\d{4}-(0[1-9]|1[0-2])$/.test(body.mes || '') || typeof body.anual !== 'boolean')) return Response.json({ error: 'Período inválido.' }, { status: 400 });
-      const faturasPeriodo = body.acao === 'resumo_faturas' ? await lerCompleto(base44.entities, 'FaturaCartao', { mes_referencia: body.anual ? { $regex: `^${body.mes.slice(0, 4)}-` } : body.mes }) : [];
+      // Mesmo critério da tela: o período é o mês de vencimento da fatura.
+      const ano = body.mes.slice(0, 4);
+      const faturasPeriodo = body.acao === 'resumo_faturas' ? await lerCompleto(base44.entities, 'FaturaCartao', { $or: [{ data_vencimento: body.anual ? { $regex: `^${ano}-` } : { $regex: `^${body.mes}-` } }, { data_vencimento: { $exists: false }, mes_referencia: body.anual ? { $regex: `^${ano}-` } : body.mes }] }) : [];
       const selecao = body.acao === 'resumo_faturas' ? { FaturaCartao: faturasPeriodo.map(r => r.id) } : body;
       const liquidacoes = {};
       for (const nome of ['ObraReforma', 'FaturaCartao']) {
