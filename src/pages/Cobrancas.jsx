@@ -24,6 +24,7 @@ import RecebimentoBancoDialog from '@/components/cobrancas/RecebimentoBancoDialo
 import EditarParcelasReceberDialog from '@/components/cobrancas/EditarParcelasReceberDialog';
 import { useAuth } from '@/lib/AuthContext';
 import { Tabs, TabsList, TabsTrigger, TabsContent } from '@/components/ui/tabs';
+import '@/components/cobrancas/abasCobrancas.css';
 
 const statusRowColors = {
   em_aberto: 'bg-orange-50/50',
@@ -204,12 +205,12 @@ export default function Cobrancas() {
       </PageHeader>
 
       <Tabs value={aba} onValueChange={setAba}>
-        <TabsList>
-          <TabsTrigger value="cobrancas" className="gap-2 bg-[#0f275b] text-[hsl(var(--card))]">
+        <TabsList className="abas-cobrancas" aria-label="Abas">
+          <TabsTrigger value="cobrancas" className="aba-cobrancas gap-2">
             Cobranças
-            <span className="text-[10px] px-1.5 py-0.5 rounded-full bg-muted">{titulos.length}</span>
+            <span className="aba-cobrancas-contador">{titulos.length}</span>
           </TabsTrigger>
-          <TabsTrigger value="conciliacao">Conciliação</TabsTrigger>
+          <TabsTrigger value="conciliacao" className="aba-cobrancas">Conciliação</TabsTrigger>
         </TabsList>
 
         <TabsContent value="conciliacao" className="mt-4 space-y-4">

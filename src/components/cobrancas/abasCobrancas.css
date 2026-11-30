@@ -1,0 +1,98 @@
+/* Abas Cobranças / Conciliação — visual "Azul executivo" (escopo restrito a este componente) */
+.abas-cobrancas.abas-cobrancas {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  height: auto;
+  padding: 6px;
+  border: 1px solid #d5e4fb;
+  border-radius: 18px;
+  background: linear-gradient(145deg, #f5f9ff, #dceaff);
+  box-shadow: 0 8px 22px #173ea51a, inset 0 1px 0 #fff;
+  font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
+}
+
+.abas-cobrancas .aba-cobrancas {
+  position: relative;
+  overflow: hidden;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 42px;
+  padding: 0 19px;
+  border: 1px solid transparent;
+  border-radius: 13px;
+  background: transparent;
+  color: #41618f;
+  font-size: 14px;
+  font-weight: 600;
+  letter-spacing: .01em;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background .2s ease, color .2s ease, box-shadow .2s ease, transform .2s ease;
+}
+
+.abas-cobrancas .aba-cobrancas[aria-selected="true"] {
+  color: #fff;
+  background: linear-gradient(135deg, #173ea5, #4f83f1);
+  border-color: #4c7be0;
+  box-shadow: 0 4px 11px #173ea53b, inset 0 1px 0 #ffffff40;
+}
+
+.abas-cobrancas .aba-cobrancas[aria-selected="true"]::before {
+  content: "";
+  position: absolute;
+  inset: -35% auto -35% -45%;
+  width: 34%;
+  background: linear-gradient(90deg, transparent, #ffffff72, transparent);
+  transform: skewX(-22deg);
+  animation: abas-cobrancas-glide 3.2s cubic-bezier(.4, 0, .2, 1) infinite;
+}
+
+.abas-cobrancas .aba-cobrancas:not([aria-selected="true"]) {
+  background: linear-gradient(135deg, #edf5ff, #dceaff);
+  border-color: #e0ebfb;
+  box-shadow: inset 0 1px 0 #fff;
+}
+
+.abas-cobrancas .aba-cobrancas:hover {
+  color: #173ea5;
+  background-color: #eaf2ff;
+  box-shadow: 0 3px 10px #173ea51a;
+}
+
+.abas-cobrancas .aba-cobrancas[aria-selected="true"]:hover {
+  color: #fff;
+  background: linear-gradient(135deg, #14378f, #4778e6);
+}
+
+.abas-cobrancas .aba-cobrancas:active {
+  transform: translateY(1px);
+}
+
+.abas-cobrancas .aba-cobrancas:focus-visible {
+  outline: 3px solid #4f83f1;
+  outline-offset: 3px;
+}
+
+/* Contador integrado como pequena bolha */
+.abas-cobrancas .aba-cobrancas-contador {
+  font-size: 10px;
+  line-height: 1;
+  padding: 3px 7px;
+  border-radius: 999px;
+  background: #ffffffb3;
+  color: #173ea5;
+}
+
+.abas-cobrancas .aba-cobrancas[aria-selected="true"] .aba-cobrancas-contador {
+  background: #ffffff38;
+  color: #fff;
+}
+
+@keyframes abas-cobrancas-glide {
+  0%, 18% { left: -45%; opacity: 0; }
+  30% { opacity: .85; }
+  65% { left: 120%; opacity: .7; }
+  75%, 100% { left: 120%; opacity: 0; }
+}
