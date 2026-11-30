@@ -24,6 +24,16 @@ export default async function salvarImportacao({tipo,records,file,fileUri,fileHa
         throw new Error(`Este arquivo já foi importado como fatura do cartão ${nome}. O mesmo documento não pode ser importado para bandeiras diferentes.`);
       }
     }
+    // A mesma fatura (mês + valor + vencimento) não pode existir em dois cartões, mesmo vinda de outro arquivo.
+    if(fatura.mes_referencia&&Number(fatura.valor_total)>0){
+      const mesmas=await base44.entities.FaturaCartao.filter({mes_referencia:fatura.mes_referencia},{limit:50});
+      const conflito=(mesmas.items||[]).find(f=>f.conta_cartao_id&&f.conta_cartao_id!==fatura.conta_cartao_id&&Math.abs(Number(f.valor_total||0)-Number(fatura.valor_total))<0.01&&(!fatura.data_vencimento||!f.data_vencimento||String(f.data_vencimento).slice(0,10)===String(fatura.data_vencimento).slice(0,10)));
+      if(conflito){
+        const cartoes=await base44.entities.ContaCartao.list();
+        const nome=cartoes.find(c=>c.id===conflito.conta_cartao_id)?.nome||'outro cartão';
+        throw new Error(`Esta fatura (${fatura.mes_referencia}) já está lançada no cartão ${nome}. Confirme o cartão correto: a mesma fatura não pode existir em dois cartões.`);
+      }
+    }
   }
   const lotes = [];
   if (tipo === 'relatorio_vendas_detalhado') {

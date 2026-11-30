@@ -56,6 +56,16 @@ export async function persistirRegistro(base44,batch,r,b) {
       throw new Error(`Este arquivo já foi importado como fatura do cartão ${outro?.nome||divergente.conta_cartao_id}. O mesmo documento não pode ser importado para bandeiras diferentes.`);
     }
   }
+  if(tipo==='FaturaCartao'&&p.mes_referencia&&Number(p.valor_total)>0){
+    // A mesma fatura (mês + valor + vencimento) não pode existir em dois cartões, mesmo vinda de outro arquivo.
+    const mesmas=await db.FaturaCartao.filter({mes_referencia:p.mes_referencia},{limit:50});
+    const conflito=(mesmas.items||[]).find(f=>f.conta_cartao_id&&f.conta_cartao_id!==p.conta_cartao_id&&Math.abs(Number(f.valor_total||0)-Number(p.valor_total))<0.01&&(!p.data_vencimento||!f.data_vencimento||String(f.data_vencimento).slice(0,10)===String(p.data_vencimento).slice(0,10)));
+    if(conflito){
+      const outro=await db.ContaCartao.get(conflito.conta_cartao_id).catch(()=>null);
+      const valor=Number(p.valor_total).toLocaleString('pt-BR',{style:'currency',currency:'BRL'});
+      throw new Error(`Esta fatura (${p.mes_referencia} · ${valor}) já está lançada no cartão ${outro?.nome||conflito.conta_cartao_id}. Confirme o cartão correto: a mesma fatura não pode existir em dois cartões.`);
+    }
+  }
   if(tipo==='LancamentoBancario'){
     if(!/^\d{4}-\d{2}-\d{2}$/.test(p.data||'')||p.data>new Date().toISOString().slice(0,10)||!Number.isFinite(p.valor)||!p.valor||!p.conta_bancaria||/agendad|proje[cç][aã]o|saldo anterior|a vencer/i.test(p.descricao||''))throw new Error('Somente movimentos contabilizados, identificados e não futuros são permitidos.');
     Object.assign(p,ajustarNaturezaImportacao(p).patch);
