@@ -25,6 +25,7 @@ import PageHeader from '../components/shared/PageHeader';
 import { formatCurrency } from '../lib/formatters';
 import TabelaRevisaoVendasDetalhado from '../components/importar/TabelaRevisaoVendasDetalhado';
 import PainelMemoriaImportacao from '../components/importar/PainelMemoriaImportacao';
+import FaturasDoCartaoSelecionado from '../components/importar/FaturasDoCartaoSelecionado';
 import ExtratoValidationCard from '../components/importar/ExtratoValidationCard';
 import FaturaIdentificacaoCard from '../components/importar/FaturaIdentificacaoCard';
 import { identidadeCartao, casarCartoes, cartaoCompativel } from '@/lib/cartaoIdentificacao';
@@ -740,6 +741,9 @@ export default function ImportarDocumento() {
               <p className="text-xs text-primary font-semibold mt-2 flex items-center gap-1">
                       <CheckCircle className="w-3.5 h-3.5" /> {contasCartao.find((c) => c.id === selectedCartaoId)?.nome}
                     </p>
+              }
+                  {selectedCartaoId && contasCartao.find((c) => c.id === selectedCartaoId) &&
+              <FaturasDoCartaoSelecionado cartao={contasCartao.find((c) => c.id === selectedCartaoId)} />
               }
                   {!selectedCartaoId &&
               <p className="text-[10px] text-muted-foreground/60 mt-2 italic">Nenhum cartão selecionado — a IA tentará identificar automaticamente</p>
