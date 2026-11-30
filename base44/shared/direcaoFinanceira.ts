@@ -22,8 +22,10 @@ export async function recalcularRecebivel(db, tipo, id) {
   const vinculos = await db.VinculoExtrato.filter({ entidade_tipo: tipo, entidade_id: id });
   const bancos = vinculos.length ? await db.LancamentoBancario.filter({ id: { $in: [...new Set(vinculos.map(v => v.lancamento_bancario_id))] } }) : [];
   const validos = vinculos.filter(v => bancos.some(b => b.id === v.lancamento_bancario_id && direcaoBanco(b) === 'entrada'));
-  const soma = Math.round(validos.reduce((s,v) => s + Number(v.valor_alocado || 0), 0) * 100) / 100;
-  const data = bancos.map(b => b.data).filter(Boolean).sort().at(-1) || null;
+  // Recebimentos manuais do título somam ao saldo, sem representar conciliação com o extrato.
+  const manuais = tipo === 'TituloCobranca' ? (reg.pagamentos_manuais || []) : [];
+  const soma = Math.round([...validos.map(v => v.valor_alocado), ...manuais.map(p => p.valor)].reduce((s,v) => s + Number(v || 0), 0) * 100) / 100;
+  const data = [...bancos.map(b => b.data), ...manuais.map(p => p.data)].filter(Boolean).sort().at(-1) || null;
   if (tipo === 'TituloCobranca') {
     const devido = Number(reg.valor_titulo || 0);
     await db.TituloCobranca.update(id, { valor_pago: soma, status: soma > 0 && devido - soma <= 0.01 ? 'pago' : reg.data_vencimento < new Date().toISOString().slice(0,10) ? 'vencido' : 'em_aberto', data_pagamento: soma > 0 ? data : null, lancamento_bancario_id: bancos.length === 1 ? bancos[0].id : null });

@@ -1,6 +1,7 @@
 import { useRef, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { base44 } from '@/api/base44Client';
+import { registrarRecebimentoManual } from '@/functions/registrarRecebimentoManual';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
@@ -34,7 +35,7 @@ export default function RecebimentoManualForm({ titulo, saldo, onSaved }) {
     if (busy || faltas.length) return;
     setBusy(true); setErro('');
     try {
-      const r = await base44.functions.invoke('registrarRecebimentoManual', { titulo_id: titulo.id, pedido_id: pedidoId.current, data, meio, conta_bancaria: exigeConta ? conta.trim() : '', valor: quantia, descricao: descricao.trim() });
+      const r = await registrarRecebimentoManual({ titulo_id: titulo.id, pedido_id: pedidoId.current, data, meio, conta_bancaria: exigeConta ? conta.trim() : '', valor: quantia, descricao: descricao.trim() });
       if (!r.data?.success) throw new Error(r.data?.error || 'Não foi possível registrar o recebimento.');
       onSaved();
     } catch (err) { setErro(err.response?.data?.error || err.message); } finally { setBusy(false); }

@@ -102,7 +102,8 @@ export default async function(req) {
       if (RECEBIVEIS.includes(body.entidade_tipo)) {
         const total = await svc.VinculoExtrato.aggregate({ query: { entidade_tipo: body.entidade_tipo, entidade_id: destino.id }, sum: 'valor_alocado' });
         const devido = Number(destino.valor_titulo ?? destino.valor_total ?? 0);
-        if (Number(total.rows[0]?.sum_valor_alocado || 0) + body.valor_alocado > devido + 0.01) return Response.json({ error: 'Valor excede o saldo do recebível.' }, { status: 422 });
+        const manual = (destino.pagamentos_manuais || []).reduce((s, p) => s + Number(p.valor || 0), 0);
+        if (Number(total.rows[0]?.sum_valor_alocado || 0) + manual + body.valor_alocado > devido + 0.01) return Response.json({ error: 'Valor excede o saldo do recebível.' }, { status: 422 });
         if (!banco.data) return Response.json({ error: 'Crédito sem data de contabilização.' }, { status: 422 });
       }
     }
