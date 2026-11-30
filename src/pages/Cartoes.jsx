@@ -135,7 +135,7 @@ export default function Cartoes() {
     const [fats, lancs, batches] = await Promise.all([
     base44.entities.FaturaCartao.list('-data_vencimento', 200),
     base44.entities.LancamentoCartao.list('-data_lancamento', 1000),
-    base44.entities.ImportBatch.filter({ batch_type: 'fatura_cartao', status: 'completed' }, '-created_date', 200).catch(() => [])]
+    base44.entities.ImportBatch.filter({ batch_type: 'fatura_cartao' }, '-created_date', 200).catch(() => [])]
     );
     setCartoes(cards.sort((a, b) => (a.dia_vencimento || 0) - (b.dia_vencimento || 0)));
     const liquidacoes = await consultarLiquidacoes([], fats);
@@ -255,27 +255,15 @@ export default function Cartoes() {
     sort((a, b) => new Date(a.data_lancamento) - new Date(b.data_lancamento));
   }
 
-  // Localiza o arquivo PDF/imagem importado para uma fatura específica
-  // O arquivo pode ser privado (uri) ou público (url); o lote gravado na própria fatura tem prioridade.
+  // Documento da fatura = exatamente o lote que a gerou. Sem lote identificado, nenhum arquivo é exibido
+  // (nada de aproximar por cartão/valor — isso vinculava o PDF de outra fatura).
   function getFaturaArquivo(fat) {
-    const cartao = cartoes.find((c) => c.id === fat.conta_cartao_id);
-    const nomeCart = (cartao?.nome || '').split('—')[0].trim().toLowerCase();
-    let achado = null;
-    for (const b of importBatches) {
-      const arquivo = arquivoDoLote(b);
-      if (!arquivo.uri && !arquivo.url) continue;
-      const ref = { ...arquivo, nome: b.file_name || '' };
-      if (fat.import_batch_id && b.id === fat.import_batch_id) return ref;
-      if (achado) continue;
-      let n;
-      try {n = JSON.parse(b.notes);} catch {continue;}
-      if (!n) continue;
-      const matchValor = n.valor_total != null && Math.abs(n.valor_total - (fat.valor_total || 0)) < 1;
-      const matchVenc = n.data_vencimento && n.data_vencimento === fat.data_vencimento;
-      const matchCart = nomeCart && n.nome_cartao && n.nome_cartao.toLowerCase().includes(nomeCart);
-      if (matchValor && matchVenc || matchCart && matchVenc || matchCart && matchValor) achado = ref;
-    }
-    return achado;
+    if (!fat.import_batch_id) return null;
+    const b = importBatches.find((x) => x.id === fat.import_batch_id);
+    if (!b) return null;
+    const arquivo = arquivoDoLote(b);
+    if (!arquivo.uri && !arquivo.url) return null;
+    return { ...arquivo, nome: b.file_name || '' };
   }
 
   async function abrirArquivo(arquivo, titulo) {

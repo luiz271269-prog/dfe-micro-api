@@ -66,11 +66,18 @@ export async function persistirRegistro(base44,batch,r,b) {
   if(ex.items.length>1)return registrarOrigem(db,batch,r,tipo,null,'ignorado',{estado:'revisao',conferencia:'ambiguo',detalhe:'Registros existentes ambíguos; nenhuma alteração aplicada.'});
   const existente=ex.items[0];
   let doc=existente;
+  let resultado=existente?'ignorado':'criado';
   if(!doc){
     if(tipo==='FolhaPagamento')doc=await criarFolhaValidada(db,p);
     else { const criados=await db[tipo].bulkCreate([p]);doc=criados[0];if(!doc?.id)throw new Error('Persistência não retornou o documento.'); }
+  } else if(tipo==='FaturaCartao'){
+    // Reimportação da mesma fatura (cartão + mês): atualiza o cabeçalho e passa a apontar para o arquivo novo.
+    const cabecalho:any={import_batch_id:batch.id};
+    for(const k of ['valor_total','data_vencimento','origem_compra','tipo_compra'])if(p[k]!==undefined&&p[k]!=='')cabecalho[k]=p[k];
+    doc=await db.FaturaCartao.update(doc.id,cabecalho);
+    resultado='atualizado';
   }
-  return registrarOrigem(db,batch,r,tipo,doc,existente?'ignorado':'criado');
+  return registrarOrigem(db,batch,r,tipo,doc,resultado);
 }
 export async function persistirVendas(base44,batch,registros,b) {
   const refs=[];
