@@ -20,7 +20,7 @@ import { getCurrentMonth } from '../lib/currentMonth';
 import MensagemLink from '../components/shared/MensagemLink';
 import ConciliacaoRecebimentos from '@/components/financeiro/ConciliacaoRecebimentos';
 import AuditoriaVinculosNFBoletos from '@/components/cobrancas/AuditoriaVinculosNFBoletos';
-import RecebimentoBancoDialog from '@/components/cobrancas/RecebimentoBancoDialog';
+import RecebimentoTituloDialog from '@/components/cobrancas/RecebimentoTituloDialog';
 import EditarParcelasReceberDialog from '@/components/cobrancas/EditarParcelasReceberDialog';
 import { useAuth } from '@/lib/AuthContext';
 import { Tabs, TabsList, TabsTrigger, TabsContent } from '@/components/ui/tabs';
@@ -340,7 +340,7 @@ export default function Cobrancas() {
                           <Check className="w-3 h-3" /> Baixa
                         </Button> :
 
-                          <span className="text-xs text-green-600">{formatDate(t.data_pagamento)}</span>
+                          <button type="button" title="Ver histórico de recebimentos" className="text-xs text-green-600 underline-offset-2 hover:underline" onClick={() => setBaixaId(t.id)}>{formatDate(t.data_pagamento)}</button>
                           }
                       {user?.role === 'admin' && t.nota_fiscal_id && <Button size="sm" variant="ghost" className="ml-1 h-7 text-xs" onClick={() => setEditarTituloId(t.id)}>Editar parcelas</Button>}
                     </td>
@@ -367,7 +367,7 @@ export default function Cobrancas() {
 
       {editarTituloId && <EditarParcelasReceberDialog tituloId={editarTituloId} onClose={() => setEditarTituloId(null)} onSaved={() => window.dispatchEvent(new Event('neuralfinRefresh'))} />}
       {/* Dar baixa modal */}
-      {baixaId && titulos.find((t) => t.id === baixaId) && <RecebimentoBancoDialog titulo={titulos.find((t) => t.id === baixaId)} onClose={() => setBaixaId(null)} onSaved={loadData} />}
+      {baixaId && titulos.find((t) => t.id === baixaId) && <RecebimentoTituloDialog titulo={titulos.find((t) => t.id === baixaId)} onClose={() => setBaixaId(null)} onSaved={loadData} />}
 
       {/* Form */}
       <Dialog open={showForm} onOpenChange={setShowForm}>
