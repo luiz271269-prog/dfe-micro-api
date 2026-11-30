@@ -30,6 +30,7 @@ import { situacaoFatura } from '@/lib/faturaCarteira';
 import { arquivoDoLote } from '@/lib/papelImportacao';
 import RevisaoObrasFaturas from '@/components/contas-pagar/RevisaoObrasFaturas';
 import CartoesTotaisDialog from '@/components/cartoes/CartoesTotaisDialog';
+import FiltrosCartoes, { FILTROS_VAZIOS } from '@/components/cartoes/FiltrosCartoes';
 
 import BaixaManualButton from '@/components/shared/BaixaManualButton';
 import BaixasSelecao from '@/components/baixas/BaixasSelecao';
@@ -113,6 +114,7 @@ export default function Cartoes() {
   const [isAnnual, setIsAnnual] = useState(false);
   const resumoFaturas = useResumoFaturas(selectedMonth, isAnnual);
   const [detalheTotal, setDetalheTotal] = useState(null);
+  const [filtros, setFiltros] = useState(FILTROS_VAZIOS);
   const [expandedCard, setExpandedCard] = useState(null);
   const [expandedFatura, setExpandedFatura] = useState(null);
   const [showFaturaForm, setShowFaturaForm] = useState(false);
@@ -183,10 +185,30 @@ export default function Cartoes() {
     return t;
   }, [faturas]);
 
-  const filteredFaturas = useMemo(() => {
+  const faturasDoMes = useMemo(() => {
     if (isAnnual) return faturas.filter((f) => mesVencimento(f).slice(0, 4) === selectedMonth.slice(0, 4));
     return faturas.filter((f) => mesVencimento(f) === selectedMonth);
   }, [faturas, selectedMonth, isAnnual]);
+
+  const filtrosAtivos = useMemo(() => Object.keys(FILTROS_VAZIOS).some((k) => filtros[k] !== FILTROS_VAZIOS[k]), [filtros]);
+
+  const filteredFaturas = useMemo(() => {
+    if (!filtrosAtivos) return faturasDoMes;
+    const porId = new Map(cartoes.map((c) => [c.id, c]));
+    const de = filtros.valorDe === '' ? null : Number(filtros.valorDe);
+    const ate = filtros.valorAte === '' ? null : Number(filtros.valorAte);
+    return faturasDoMes.filter((f) => {
+      const c = porId.get(f.conta_cartao_id) || {};
+      if (filtros.bandeira !== 'todas' && c.bandeira !== filtros.bandeira) return false;
+      if (filtros.tipo !== 'todos' && c.tipo !== filtros.tipo) return false;
+      if (filtros.fatura !== 'todas' && (f.status || 'aberta') !== filtros.fatura) return false;
+      if (filtros.pagamento !== 'todos' && situacaoFatura(f).liquidacao !== filtros.pagamento) return false;
+      const valor = Number(f.valor_total || 0);
+      if (de != null && valor < de) return false;
+      if (ate != null && valor > ate) return false;
+      return true;
+    });
+  }, [faturasDoMes, filtros, filtrosAtivos, cartoes]);
 
   // Agrupa cartões duplicados (mesmo nome criado por usuários diferentes) — soma faturas de todos os ids
   const cartoesAgrupados = useMemo(() => {
@@ -208,7 +230,7 @@ export default function Cartoes() {
     for (const c of cartoesAgrupados) {
       const faturasDoCartao = filteredFaturas.filter((f) => c.ids.includes(f.conta_cartao_id));
       if (!faturasDoCartao.length) {
-        tiles.push({ cartao: c, fatura: null, dia: c.dia_vencimento || 0 });
+        if (!filtrosAtivos) tiles.push({ cartao: c, fatura: null, dia: c.dia_vencimento || 0 });
         continue;
       }
       for (const f of faturasDoCartao) {
@@ -216,7 +238,7 @@ export default function Cartoes() {
       }
     }
     return tiles.sort((a, b) => a.dia - b.dia || (a.cartao.nome || '').localeCompare(b.cartao.nome || ''));
-  }, [cartoesAgrupados, filteredFaturas]);
+  }, [cartoesAgrupados, filteredFaturas, filtrosAtivos]);
 
   function getCardFaturas(cardIdOrIds) {
     const ids = Array.isArray(cardIdOrIds) ? cardIdOrIds : [cardIdOrIds];
@@ -305,11 +327,16 @@ export default function Cartoes() {
 
       {detalheTotal && <CartoesTotaisDialog key={`${detalheTotal}-${selectedMonth}-${isAnnual}`} modo={detalheTotal} mes={selectedMonth} anual={isAnnual} fechar={() => setDetalheTotal(null)}/>}
 
+      <FiltrosCartoes filtros={filtros} onChange={setFiltros} cartoes={cartoes} filtradas={filteredFaturas.length} total={faturasDoMes.length} />
+
       {/* Calendário de Vencimentos — cada tópico com o círculo do dia no topo e o card do cartão logo abaixo */}
       <div className="bg-card rounded-xl border p-5 mb-6">
         <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wider mb-4 flex items-center gap-2">
           <Calendar className="w-4 h-4" /> Calendário de Vencimentos
         </p>
+        {tilesCalendario.length === 0 &&
+          <p className="text-sm text-muted-foreground py-2">{filtrosAtivos ? 'Nenhuma fatura corresponde aos filtros.' : 'Nenhuma fatura neste período.'}</p>
+        }
         <div className="flex flex-wrap gap-3 items-start">
           {tilesCalendario.map(({ cartao: c, fatura: f }) => {
             const arquivo = f ? getFaturaArquivo(f) : null;
