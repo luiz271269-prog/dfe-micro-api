@@ -25,6 +25,9 @@ import { formatCurrency } from '../lib/formatters';
 import TabelaRevisaoVendasDetalhado from '../components/importar/TabelaRevisaoVendasDetalhado';
 import PainelMemoriaImportacao from '../components/importar/PainelMemoriaImportacao';
 import ExtratoValidationCard from '../components/importar/ExtratoValidationCard';
+import FaturaIdentificacaoCard from '../components/importar/FaturaIdentificacaoCard';
+import { identidadeCartao, casarCartoes, cartaoCompativel } from '@/lib/cartaoIdentificacao';
+import { resumirFatura, ordenarLancamentos } from '@/lib/faturaComposicao';
 
 import { aplicarRegrasHistorico } from '../lib/aplicarRegrasHistorico';
 import { validateExtratoRecords } from '../lib/extratoValidation';
@@ -107,7 +110,7 @@ export default function ImportarDocumento() {
   const [fileHash, setFileHash] = useState(null);
   const [step, setStep] = useState(1);
   const [dedupRunning, setDedupRunning] = useState(false);
-  const [faturaValidacao, setFaturaValidacao] = useState(null);
+  const [faturaAnalise, setFaturaAnalise] = useState(null);
   const [extratoValidacao, setExtratoValidacao] = useState(null);
   const [memoriaRefresh, setMemoriaRefresh] = useState(0);
   const fileInputRef = useRef();
@@ -144,6 +147,14 @@ export default function ImportarDocumento() {
     document.addEventListener('paste', handlePaste);
     return () => document.removeEventListener('paste', handlePaste);
   }, [contrato.data]); // eslint-disable-line
+
+  // Trocar o cartão no calendário precisa refletir na fatura extraída.
+  useEffect(() => {
+    if (selectedType !== 'fatura_cartao' || !selectedCartaoId) return;
+    setRecords((rs) => rs.some((r) => r.data.__type === 'FaturaCartao' && r.data.conta_cartao_id !== selectedCartaoId) ?
+    rs.map((r) => r.data.__type === 'FaturaCartao' ? { ...r, data: { ...r.data, conta_cartao_id: selectedCartaoId } } : r) :
+    rs);
+  }, [selectedCartaoId, selectedType]);
 
   async function loadCartoes() {
     const cartoes = await base44.entities.ContaCartao.filter({ is_ativo: true });
@@ -208,6 +219,28 @@ export default function ImportarDocumento() {
     if (f) handleFileSelect(f);
   }
 
+  async function verificarDuplicidadeFatura({ cartaoId, mes, venc, total, hash }) {
+    const vazio = { mesmoCartao: [], mesmoArquivo: [], outroCartao: [] };
+    try {
+      const nome = (id) => contasCartao.find((c) => c.id === id)?.nome || 'cartão';
+      const [doCartao, doHash] = await Promise.all([
+        cartaoId ? base44.entities.FaturaCartao.filter({ conta_cartao_id: cartaoId }, { limit: 100 }) : { items: [] },
+        hash ? base44.entities.ImportBatch.filter({ file_hash: hash }, { limit: 20 }) : { items: [] },
+      ]);
+      const mesmoCartao = (doCartao.items || []).
+      filter((f) => mes && f.mes_referencia === mes || venc && f.data_vencimento === venc).
+      map((f) => ({ ...f, cartaoNome: nome(f.conta_cartao_id) }));
+      const ids = (doHash.items || []).map((b) => b.id);
+      const vinculadas = ids.length ? await base44.entities.FaturaCartao.filter({ import_batch_id: { $in: ids } }, { limit: 20 }) : { items: [] };
+      const mesmoArquivo = (vinculadas.items || []).map((f) => ({ ...f, cartaoNome: nome(f.conta_cartao_id) }));
+      const porTotal = total ? await base44.entities.FaturaCartao.filter({ valor_total: total }, { limit: 20 }) : { items: [] };
+      const outroCartao = (porTotal.items || []).
+      filter((f) => f.conta_cartao_id !== cartaoId && (!venc || f.data_vencimento === venc)).
+      map((f) => ({ ...f, cartaoNome: nome(f.conta_cartao_id) }));
+      return { mesmoCartao, mesmoArquivo, outroCartao };
+    } catch {return vazio;}
+  }
+
   async function processWithAI() {
     if (!selectedType || !file || !identificacao || identificando) return showToast('Primeiro identifique o arquivo e confirme o tipo de documento.', 'error');
     // selectedCartaoId é opcional para fatura_cartao — a IA tentará identificar automaticamente
@@ -215,7 +248,7 @@ export default function ImportarDocumento() {
     setProcessingStage('hash');
     setRecords([]);
     setRawText(null);
-    setFaturaValidacao(null);
+    setFaturaAnalise(null);
     setExtratoValidacao(null);
     try {
       // 0. Calcular hash SHA-256 do arquivo (cache exato)
@@ -309,67 +342,69 @@ export default function ImportarDocumento() {
       // 4. Normalizar para array de itens
       let items;
       if (selectedType === 'fatura_cartao') {
-        // Auto-identificação do cartão se nenhum foi selecionado
+        // Identificação do cartão pelo cabeçalho impresso, comparada com os cartões cadastrados.
+        const identidade = identidadeCartao(parsed.fatura || {});
+        const casamento = casarCartoes(identidade, contasCartao);
         let cartaoIdFinal = selectedCartaoId;
-        if (!cartaoIdFinal && parsed.fatura) {
-          const fatTitular = (parsed.fatura.titular || parsed.fatura.portador || parsed.fatura.nome_cartao || '').toLowerCase();
-          const fatBandeira = (parsed.fatura.bandeira || parsed.fatura.operadora || '').toLowerCase();
-          const match = contasCartao.find((c) => {
-            const titular = (c.titular || '').toLowerCase();
-            const bandeira = (c.bandeira || '').toLowerCase();
-            const nomePartes = c.nome.toLowerCase().split('—').map((p) => p.trim());
-            if (fatTitular && titular && fatTitular.split(' ').some((w) => w.length > 3 && titular.includes(w))) return true;
-            if (fatBandeira && bandeira && fatBandeira.includes(bandeira)) return true;
-            if (fatTitular && nomePartes.some((p) => fatTitular.includes(p) || p.split(' ').some((w) => w.length > 3 && fatTitular.includes(w)))) return true;
-            return false;
-          });
-          if (match) {
-            cartaoIdFinal = match.id;
-            setSelectedCartaoId(match.id);
-            showToast(`✓ Cartão identificado automaticamente: ${match.nome}`, 'success');
-          }
+        if (!cartaoIdFinal && casamento.unico) {
+          cartaoIdFinal = casamento.unico.id;
+          setSelectedCartaoId(cartaoIdFinal);
+          showToast(`✓ Cartão identificado no arquivo: ${casamento.unico.nome}`, 'success');
+        } else if (cartaoIdFinal && !cartaoCompativel(casamento, cartaoIdFinal)) {
+          showToast(`⚠️ O arquivo é do cartão ${casamento.candidatos.map((c) => c.cartao.nome).join(' / ')} — o cartão selecionado não corresponde.`, 'error');
         }
-        const fatData = { ...parsed.fatura, __type: 'FaturaCartao', conta_cartao_id: cartaoIdFinal };
-        const lancsRaw = (parsed.lancamentos || []).map((l) => ({ ...l, __type: 'LancamentoCartao' }));
 
-        // Fidelidade: remove duplicatas internas da própria fatura (mesma data + estabelecimento normalizado + valor)
+        const fatData = {
+          __type: 'FaturaCartao',
+          conta_cartao_id: cartaoIdFinal,
+          mes_referencia: parsed.fatura?.mes_referencia,
+          data_vencimento: parsed.fatura?.data_vencimento,
+          valor_total: Number(parsed.fatura?.valor_total || 0)
+        };
+        const lancsRaw = (parsed.lancamentos || []).map((l) => {
+          const valor = Number(l.valor || 0);
+          const tipoLinha = ['despesa', 'credito', 'pagamento'].includes(l.tipo_linha) ? l.tipo_linha :
+          valor < 0 && /PAGAMENTO|PAGTO/i.test(`${l.estabelecimento || ''} ${l.descricao || ''}`) ? 'pagamento' : 'despesa';
+          return {
+            __type: 'LancamentoCartao',
+            data_lancamento: l.data_lancamento,
+            estabelecimento: l.estabelecimento,
+            descricao: l.descricao,
+            valor,
+            parcela_numero: l.parcela_numero,
+            parcela_total: l.parcela_total,
+            tipo_linha: tipoLinha,
+            natureza: l.natureza,
+            categoria: l.categoria
+          };
+        });
+
+        // Fidelidade: remove duplicatas internas da própria fatura (mesma data + estabelecimento + valor + tipo de linha)
         const seenInternal = new Set();
         let dupsInternas = 0;
         const lancs = [];
         for (const l of lancsRaw) {
           const norm = (l.estabelecimento || '').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 30);
-          const key = `${l.data_lancamento}|${norm}|${Math.round((l.valor || 0) * 100)}`;
+          const key = `${l.data_lancamento}|${norm}|${Math.round((l.valor || 0) * 100)}|${l.tipo_linha}`;
           if (seenInternal.has(key)) {dupsInternas++;continue;}
           seenInternal.add(key);
           lancs.push(l);
         }
 
-        // Conferência fiscal: soma dos lançamentos deve bater com o valor_total impresso
-        const totalFat = Number(parsed.fatura?.valor_total || 0);
-        const somaLancs = lancs.reduce((s, l) => s + Number(l.valor || 0), 0);
-        const diffSoma = Math.abs(totalFat - somaLancs);
-        const somaIaInformada = Number(parsed.fatura?.soma_lancamentos || 0);
-        const totalIaInformado = Number(parsed.fatura?.total_lancamentos_pdf || 0);
-
-        setFaturaValidacao({
-          totalFat,
-          somaLancs,
-          diffSoma,
-          qtdLancs: lancs.length,
-          qtdLancsIa: totalIaInformado,
-          somaIaInformada,
-          dupsInternas,
-          ok: diffSoma <= 0.02
+        // Pagamentos não compõem a soma; despesas + créditos precisam fechar com o total impresso.
+        const resumo = resumirFatura(lancs, fatData.valor_total);
+        const duplicidade = await verificarDuplicidadeFatura({
+          cartaoId: cartaoIdFinal, mes: fatData.mes_referencia, venc: fatData.data_vencimento, total: fatData.valor_total, hash: hashCalculado
         });
+        setFaturaAnalise({ identidade, casamento, resumo, duplicidade, mes: fatData.mes_referencia, venc: fatData.data_vencimento, dupsInternas });
 
-        if (diffSoma > 0.02 || dupsInternas > 0) {
-          const msgs = [];
-          if (diffSoma > 0.02) msgs.push(`⚠️ Soma ${formatCurrency(somaLancs)} ≠ total impresso ${formatCurrency(totalFat)} (dif. ${formatCurrency(diffSoma)})`);
-          if (dupsInternas > 0) msgs.push(`🧹 ${dupsInternas} duplicata(s) interna(s) removida(s)`);
-          showToast(msgs.join(' · '), diffSoma > 0.02 ? 'error' : 'success');
+        if (!resumo.ok) {
+          showToast(`⚠️ Composição ${formatCurrency(resumo.somaConsiderada)} ≠ total impresso ${formatCurrency(resumo.total)} (dif. ${formatCurrency(resumo.diferenca)})`, 'error');
+        } else if (dupsInternas > 0) {
+          showToast(`🧹 ${dupsInternas} duplicata(s) interna(s) removida(s)`, 'success');
         }
 
-        items = [fatData, ...lancs];
+        items = [fatData, ...ordenarLancamentos(lancs)];
       } else if (selectedType === 'relatorio_vendas_detalhado') {
         // Caso especial: 2 entidades — NotaFiscal + TituloCobranca
         const notas = (parsed.notas || []).map((n) => ({
@@ -471,10 +506,15 @@ export default function ImportarDocumento() {
     const erroLeitura=validarLeituraImportacao(selectedType,records);
     if(erroLeitura)return showToast(erroLeitura,'error');
     if(selectedType==='extrato_bancario'&&extratoValidacao&&!extratoValidacao.ok)return showToast('Corrija a sequência de saldos antes de salvar.','error');
+    if(selectedType==='fatura_cartao'){
+      const cartaoFatura=records.find(r=>r.data.__type==='FaturaCartao')?.data.conta_cartao_id;
+      if(!cartaoFatura)return showToast('Selecione o cartão desta fatura antes de salvar.','error');
+      if(faturaAnalise&&!cartaoCompativel(faturaAnalise.casamento,cartaoFatura))return showToast('O cartão selecionado não é o cartão identificado no arquivo. Escolha o cartão correto.','error');
+    }
     if(!records.some(r=>r.selected))return showToast('Selecione registros para salvar.','error');
     setSaving(true);
     try{
-      const result=await salvarImportacao({tipo:selectedType,records,file,fileUri,fileHash,identificacao,empresa:empresaFonte,rawText,onProgress:setSaveProgress});
+      const result=await salvarImportacao({tipo:selectedType,records,file,fileUri,fileHash,identificacao,empresa:empresaFonte,rawText,cartaoIdentificado:faturaAnalise?.identidade,onProgress:setSaveProgress});
       setLoteResultado(result.batch);setStep(4);
       showToast(result.buscaErro?`Arquivo salvo, mas a busca precisa ser refeita: ${result.buscaErro}`:'Arquivo persistido sem baixas. Revise a conferência e autorize cada proposta.',result.buscaErro?'error':'success');
       loadHistory();queryClient.invalidateQueries();window.dispatchEvent(new Event('neuralfinRefresh'));
@@ -490,7 +530,7 @@ export default function ImportarDocumento() {
     setFileUrl(null);
     setFileHash(null);
     setRecords([]);setRawText(null);setStep(1);
-    setFaturaValidacao(null);
+    setFaturaAnalise(null);
     setExtratoValidacao(null);
   }
 
@@ -510,10 +550,14 @@ export default function ImportarDocumento() {
   [];
 
   const isFolha = selectedType === 'folha_pagamento';
+  // Fatura: tipo de linha e valor vêm primeiro para separar despesas de pagamentos.
+  const FATURA_COL_ORDER = ['tipo_linha', 'data_lancamento', 'estabelecimento', 'descricao', 'valor', 'parcela_numero', 'parcela_total', 'natureza', 'mes_referencia', 'data_vencimento', 'valor_total'];
   const recordKeys = records.length === 0 ? [] :
   isFolha
   // Folha: mantém a ordem da planilha e mostra TODAS as colunas presentes
   ? [...FOLHA_COL_ORDER.filter((k) => allKeys.includes(k)), ...allKeys.filter((k) => !FOLHA_COL_ORDER.includes(k))] :
+  selectedType === 'fatura_cartao' ?
+  [...FATURA_COL_ORDER.filter((k) => allKeys.includes(k)), ...allKeys.filter((k) => !FATURA_COL_ORDER.includes(k))] :
   allKeys.slice(0, 9);
 
   // Totais brutos e líquidos (folha) — somente registros selecionados
@@ -744,52 +788,13 @@ export default function ImportarDocumento() {
           </div>
           {releitura && <><EditorReleitura records={records} setRecords={setRecords} onChange={() => setRevisaoVersao(v => v + 1)} /><CorrecaoImportacao key={revisaoVersao} batch={releitura} tipo={selectedType} entity={DOC_TYPES.find(t => t.id === selectedType)?.entity} arquivoUri={fileUri} records={records} onNova={() => setReleitura(null)} onSaved={() => {showToast('Correções confirmadas com auditoria; pagamentos e vínculos preservados.');setStep(4);setMemoriaRefresh(v => v + 1);queryClient.invalidateQueries();window.dispatchEvent(new Event('neuralfinRefresh'));}} /></>}
           {selectedType === 'extrato_bancario' && <ExtratoValidationCard validation={extratoValidacao} />}
-          {selectedType === 'fatura_cartao' && faturaValidacao &&
-        <div className={`mb-3 rounded-xl border p-3 ${faturaValidacao.ok ? 'bg-emerald-50 border-emerald-200' : 'bg-red-50 border-red-200'}`}>
-              <div className="flex items-start gap-2">
-                {faturaValidacao.ok ?
-            <CheckCircle className="w-4 h-4 text-emerald-600 mt-0.5 shrink-0" /> :
-            <AlertTriangle className="w-4 h-4 text-red-600 mt-0.5 shrink-0" />}
-                <div className="flex-1 text-xs">
-                  <p className={`font-bold ${faturaValidacao.ok ? 'text-emerald-800' : 'text-red-800'}`}>
-                    {faturaValidacao.ok ?
-                '✓ Extração fiel — soma dos lançamentos bate com o total impresso' :
-                '⚠️ Divergência detectada — soma não bate com o total impresso da fatura'}
-                  </p>
-                  <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 mt-2 text-[11px]">
-                    <div className="bg-white/60 rounded px-2 py-1">
-                      <p className="text-muted-foreground">Total impresso</p>
-                      <p className="font-bold tabular-nums">{formatCurrency(faturaValidacao.totalFat)}</p>
-                    </div>
-                    <div className="bg-white/60 rounded px-2 py-1">
-                      <p className="text-muted-foreground">Soma extraída</p>
-                      <p className="font-bold tabular-nums">{formatCurrency(faturaValidacao.somaLancs)}</p>
-                    </div>
-                    <div className="bg-white/60 rounded px-2 py-1">
-                      <p className="text-muted-foreground">Diferença</p>
-                      <p className={`font-bold tabular-nums ${faturaValidacao.ok ? 'text-emerald-700' : 'text-red-700'}`}>{formatCurrency(faturaValidacao.diffSoma)}</p>
-                    </div>
-                    <div className="bg-white/60 rounded px-2 py-1">
-                      <p className="text-muted-foreground">Lançamentos</p>
-                      <p className="font-bold tabular-nums">
-                        {faturaValidacao.qtdLancs}
-                        {faturaValidacao.qtdLancsIa > 0 && faturaValidacao.qtdLancsIa !== faturaValidacao.qtdLancs + faturaValidacao.dupsInternas &&
-                    <span className="text-[10px] text-amber-600 ml-1">(IA contou {faturaValidacao.qtdLancsIa})</span>
-                    }
-                        {faturaValidacao.dupsInternas > 0 &&
-                    <span className="text-[10px] text-purple-600 ml-1 block">🧹 {faturaValidacao.dupsInternas} dup removidas</span>
-                    }
-                      </p>
-                    </div>
-                  </div>
-                  {!faturaValidacao.ok &&
-              <p className="text-[11px] text-red-700 mt-2">
-                      Sugestão: tente reenviar o arquivo (a IA pode ter pulado lançamentos) ou verifique se o PDF está completo. Não salve até a soma bater.
-                    </p>
-              }
-                </div>
-              </div>
-            </div>
+          {selectedType === 'fatura_cartao' &&
+        <FaturaIdentificacaoCard
+          analise={faturaAnalise}
+          cartoes={contasCartao}
+          cartaoId={records.find((r) => r.data.__type === 'FaturaCartao')?.data.conta_cartao_id || ''}
+          onSelectCartao={setSelectedCartaoId}
+          onDescartar={() => {setRecords([]);setRawText(null);setFaturaAnalise(null);setStep(2);}} />
         }
           {selectedType === 'relatorio_vendas_detalhado' ?
         <TabelaRevisaoVendasDetalhado records={records} setRecords={setRecords} /> :

@@ -26,7 +26,9 @@ export default async function(req) {
       const m=contratoImportacao(b.tipo);
       if(!b.identificacao||(!b.identificacao.seguro&&!b.confirmacao_manual)||b.identificacao.tipo!==b.tipo&&!b.confirmacao_manual)throw new Error('Identifique o arquivo e confirme o tipo antes de persistir.');
       if(typeof b.file_uri!=='string'||!b.file_uri||typeof b.file_hash!=='string'||!/^[a-f0-9]{64}$/.test(b.file_hash))throw new Error('Arquivo original e hash são obrigatórios.');
-      const dados={title:`${m.label} · ${String(b.file_name||'arquivo').slice(0,200)}`,batch_type:m.tipo,file_name:String(b.file_name||'').slice(0,200),file_hash:b.file_hash,file_uri:b.file_uri,identificacao:b.identificacao,status:'processing',total_records:Math.max(0,Math.min(10000,Number(b.total_lidos)||0)),notes:JSON.stringify({contrato_versao:1,papel:m.papel,conciliacao:m.conciliacao,ignorados_selecao:Math.max(0,Math.min(10000,Number(b.ignorados_selecao)||0))})};
+      // Identidade do cartão impressa na fatura: o servidor recusa gravar em cartão incompatível.
+      const ci=b.cartao_identificado&&typeof b.cartao_identificado==='object'?{nome:String(b.cartao_identificado.nome||'').slice(0,120),titular:String(b.cartao_identificado.titular||'').slice(0,120),bandeira:String(b.cartao_identificado.bandeira||'').slice(0,40),final:String(b.cartao_identificado.final||'').replace(/\D/g,'').slice(0,4),fortes:Array.isArray(b.cartao_identificado.fortes)?b.cartao_identificado.fortes.filter(t=>typeof t==='string'&&t.length>=3).slice(0,10).map(t=>t.slice(0,40)):[]}:null;
+      const dados={title:`${m.label} · ${String(b.file_name||'arquivo').slice(0,200)}`,batch_type:m.tipo,file_name:String(b.file_name||'').slice(0,200),file_hash:b.file_hash,file_uri:b.file_uri,identificacao:b.identificacao,status:'processing',total_records:Math.max(0,Math.min(10000,Number(b.total_lidos)||0)),notes:JSON.stringify({contrato_versao:1,papel:m.papel,conciliacao:m.conciliacao,ignorados_selecao:Math.max(0,Math.min(10000,Number(b.ignorados_selecao)||0)),...(ci?{cartao_identificado:ci}:{})})};
       // O arquivo guardado ao anexar vira o próprio lote da importação, sem duplicar o histórico.
       const guardado=(await db.ImportBatch.filter({file_hash:b.file_hash,status:'anexado'},{limit:1})).items[0];
       const batch=guardado?{...guardado,...dados,...(await db.ImportBatch.update(guardado.id,dados)),id:guardado.id}:await db.ImportBatch.create(dados);
@@ -53,7 +55,17 @@ export default async function(req) {
       if(batch.batch_type==='fatura_cartao'){
         const docs=await db.RegistroImportacao.filter({import_batch_id:batch.id,entidade_tipo:'FaturaCartao'},{limit:10});
         if(!docs.items.length||docs.has_more)throw new Error('Fatura não identificada para fechamento.');
-        for(const item of docs.items){const f=await db.FaturaCartao.get(item.entidade_id),a=await db.LancamentoCartao.aggregate({query:{fatura_id:f.id},sum:'valor'});if(Math.abs(Number(a.rows[0]?.sum_valor||0)-Number(f.valor_total))>0.02)throw new Error('Composição divergente do total da fatura. Nenhum pagamento foi alterado.');}
+        for(const item of docs.items){
+          const f=await db.FaturaCartao.get(item.entidade_id);
+          const a=await db.LancamentoCartao.aggregate({query:{fatura_id:f.id},groupBy:'tipo_linha',sum:'valor'});
+          const porTipo=Object.fromEntries((a.rows||[]).map(r=>[r.tipo_linha||'despesa',Number(r.sum_valor)||0]));
+          // Pagamentos antecipados/anterior ficam fora da composição quando o total impresso já é líquido.
+          const semPagamento=Math.round((((porTipo.despesa||0)+(porTipo.credito||0))*100))/100;
+          const comPagamento=Math.round(((semPagamento+(porTipo.pagamento||0))*100))/100;
+          const somaTotal=Number((await db.LancamentoCartao.aggregate({query:{fatura_id:f.id},sum:'valor'})).rows?.[0]?.sum_valor||0);
+          const total=Number(f.valor_total);
+          if(![semPagamento,comPagamento,somaTotal].some(v=>Math.abs(v-total)<=0.02))throw new Error('Composição divergente do total da fatura. Nenhum pagamento foi alterado.');
+        }
       }
       const result=await resumoImportacao(db,batch.id);
       await db.ImportBatch.update(batch.id,{status:'completed',total_records:result.lidos,success_count:result.criados+result.atualizados,duplicate_count:result.ignorados,error_count:result.erros,...(b.ai_extraction?{ai_extraction:String(b.ai_extraction).slice(0,3000)}:{})});

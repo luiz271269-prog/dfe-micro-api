@@ -31,6 +31,21 @@
       "type": "number",
       "title": "Valor"
     },
+    "tipo_linha": {
+      "type": "string",
+      "enum": [
+        "despesa",
+        "credito",
+        "pagamento"
+      ],
+      "enumColors": [
+        "blue",
+        "green",
+        "purple"
+      ],
+      "default": "despesa",
+      "title": "Linha da fatura: despesa/encargo/anuidade, cr\u00e9dito/estorno (reduz a fatura) ou pagamento antecipado/anterior (fora da composi\u00e7\u00e3o)"
+    },
     "natureza": {
       "type": "string",
       "enum": [

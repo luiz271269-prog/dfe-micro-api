@@ -2,6 +2,7 @@ import { contratoImportacao, sanitizarImportacao, informacaoPagamento } from './
 import { normalizarEvidencia, norm } from './evidenciaFinanceira.ts';
 import { criarFolhaValidada } from './folhaRegras.ts';
 import { ajustarNaturezaImportacao } from './naturezaExtrato.ts';
+import { cartaoAceitaIdentificacao } from './cartaoIdentificacao.ts';
 const chaves={FolhaPagamento:['funcionario_nome','competencia','tipo','empresa'],DespesaOperacional:['data','descricao','valor','empresa'],ObraReforma:['data','responsavel','descricao','valor'],ItemCompra:['fornecedor','numero_nota','descricao_produto','empresa'],FaturaCartao:['conta_cartao_id','mes_referencia'],LancamentoCartao:['fatura_id','data_lancamento','estabelecimento','valor'],LancamentoBancario:['data','valor','descricao','conta_bancaria','detalhe'],RelatorioFaturamento:['mes','fonte']};
 export async function registrarOrigem(db,batch,r,tipo,documento,resultado,extra={}) {
   const m=contratoImportacao(batch.batch_type),info=informacaoPagamento(r,m);
@@ -34,6 +35,16 @@ export async function persistirRegistro(base44,batch,r,b) {
     if(!p.natureza)p.natureza='pessoal';
   }
   if(tipo==='FaturaCartao'&&!p.conta_cartao_id)throw new Error('Selecione explicitamente o cartão da fatura.');
+  if(tipo==='FaturaCartao'){
+    // O cartão escolhido precisa ser o cartão identificado no arquivo (validação no servidor).
+    let meta:any={};try{meta=JSON.parse(batch.notes||'{}')}catch{}
+    const ident=meta?.cartao_identificado;
+    if(ident&&Array.isArray(ident.fortes)&&ident.fortes.length){
+      const cartao=await db.ContaCartao.get(p.conta_cartao_id).catch(()=>null);
+      const r=cartaoAceitaIdentificacao(ident,cartao);
+      if(!r.ok)throw new Error(`O arquivo é do cartão ${ident.nome||ident.titular||'identificado no documento'}, que não corresponde a ${cartao?.nome||'cartão selecionado'}. Importação bloqueada para não lançar na bandeira errada.`);
+    }
+  }
   if(tipo==='FaturaCartao'&&batch.file_hash){
     // O mesmo documento não pode gerar faturas em cartões (bandeiras) diferentes.
     const lotes=await db.ImportBatch.filter({file_hash:batch.file_hash},{limit:50});
