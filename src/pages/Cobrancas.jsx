@@ -23,6 +23,7 @@ import AuditoriaVinculosNFBoletos from '@/components/cobrancas/AuditoriaVinculos
 import RecebimentoBancoDialog from '@/components/cobrancas/RecebimentoBancoDialog';
 import EditarParcelasReceberDialog from '@/components/cobrancas/EditarParcelasReceberDialog';
 import { useAuth } from '@/lib/AuthContext';
+import { Tabs, TabsList, TabsTrigger, TabsContent } from '@/components/ui/tabs';
 
 const statusRowColors = {
   em_aberto: 'bg-orange-50/50',
@@ -46,6 +47,10 @@ export default function Cobrancas() {
   const [selectedMonth, setSelectedMonth] = useState(getCurrentMonth());
   const [isAnnual, setIsAnnual] = useState(false);
   const [searchTerm, setSearchTerm] = useState('');
+  const [aba, setAba] = useState(() => {
+    const h = typeof window !== 'undefined' ? window.location.hash : '';
+    return /^#(auditoria|conciliacao)/.test(h) ? 'conciliacao' : 'cobrancas';
+  });
   const [baixaId, setBaixaId] = useState(null);
   const [editarTituloId, setEditarTituloId] = useState(null);
   const { user } = useAuth();
@@ -198,8 +203,18 @@ export default function Cobrancas() {
         <Button onClick={() => setShowForm(true)} className="gap-2"><Plus className="w-4 h-4" /> Novo Título</Button>
       </PageHeader>
 
+      <Tabs value={aba} onValueChange={setAba}>
+        <TabsList>
+          <TabsTrigger value="cobrancas" className="gap-2">
+            Cobranças
+            <span className="text-[10px] px-1.5 py-0.5 rounded-full bg-muted">{titulos.length}</span>
+          </TabsTrigger>
+          <TabsTrigger value="conciliacao">Conciliação</TabsTrigger>
+        </TabsList>
+
+        <TabsContent value="conciliacao" className="mt-4 space-y-4">
       <IntegradosModuloPanel modulo="cobrancas" titulo="Entradas · fontes de locações e assistência" />
-      <section aria-labelledby="recebiveis-titulo" className="my-6 rounded-xl border bg-muted/30 p-3 sm:p-4">
+      <section aria-labelledby="recebiveis-titulo" className="rounded-xl border bg-muted/30 p-3 sm:p-4">
         <header className="flex flex-wrap items-center justify-between gap-2">
           <h2 id="recebiveis-titulo" className="text-lg font-semibold">Recebíveis</h2>
           {user?.role === 'admin' && <nav aria-label="Seções de recebíveis" className="flex flex-wrap gap-x-4 gap-y-1 text-sm font-medium text-primary">
@@ -210,7 +225,9 @@ export default function Cobrancas() {
         {user?.role === 'admin' && <AuditoriaVinculosNFBoletos />}
         <ConciliacaoRecebimentos />
       </section>
+        </TabsContent>
 
+        <TabsContent value="cobrancas" className="mt-4">
       {/* Alerta */}
       {alertas.length > 0 &&
       <div className="bg-amber-50 border border-amber-200 rounded-xl mb-6 flex items-start gap-3 px-4 py-5">
@@ -344,6 +361,8 @@ export default function Cobrancas() {
           </table>
         </div>
       </div>
+        </TabsContent>
+      </Tabs>
 
       {editarTituloId && <EditarParcelasReceberDialog tituloId={editarTituloId} onClose={() => setEditarTituloId(null)} onSaved={() => window.dispatchEvent(new Event('neuralfinRefresh'))} />}
       {/* Dar baixa modal */}
