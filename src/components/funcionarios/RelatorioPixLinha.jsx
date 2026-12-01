@@ -1,11 +1,12 @@
 import { useState } from 'react';
+import { Button } from '@/components/ui/button';
 import { ChevronDown, ChevronUp, Palmtree, AlertTriangle, Sparkles, Info } from 'lucide-react';
 import { formatCurrency, formatDate } from '@/lib/formatters';
 import { SITUACAO_RASTREIO, CLASSIFICACAO_AUDITORIA, TIPO_PIX } from './rastreioPixRotulos';
 
 const v = n => (n > 0 ? formatCurrency(n) : '—');
 
-export default function RelatorioPixLinha({ comp }) {
+export default function RelatorioPixLinha({ comp, onResolver }) {
   const [aberto, setAberto] = useState(false);
   const sit = SITUACAO_RASTREIO[comp.situacao] || SITUACAO_RASTREIO.vencida;
   const clsAud = CLASSIFICACAO_AUDITORIA[comp.classificacao_auditoria] || null;
@@ -55,6 +56,12 @@ export default function RelatorioPixLinha({ comp }) {
               </span>
             )}
           </div>
+
+          {onResolver && comp.folha_id && (
+            <div className="flex justify-end">
+              <Button size="sm" onClick={onResolver} className="h-7 text-xs">Resolver em Baixas (vincular / baixar)</Button>
+            </div>
+          )}
 
           {comp.pix.length === 0 ? (
             <p className="text-xs text-muted-foreground italic">Nenhum PIX ou baixa registrado nesta competência.</p>

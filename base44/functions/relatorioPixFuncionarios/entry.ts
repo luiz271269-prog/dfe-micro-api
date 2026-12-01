@@ -30,8 +30,10 @@ export default async function(req) {
 
     const db = base44.entities;
     const hoje = new Date(Date.now() - 3 * 3600000).toISOString().slice(0, 10);
-    const competencias12m = ultimasCompetencias(hoje, 12);
-    const setCompetenciasAtivas = mesesFiltro > 0 ? new Set(ultimasCompetencias(hoje, mesesFiltro)) : null;
+    const anoFiltro = /^\d{4}$/.test(String(body?.ano || '')) ? Number(body.ano) : 0;
+    const listaAno = anoFiltro ? Array.from({ length: 12 }, (_, i) => `${anoFiltro}-${String(i + 1).padStart(2, '0')}`) : null;
+    const competencias12m = listaAno || ultimasCompetencias(hoje, 12);
+    const setCompetenciasAtivas = listaAno ? new Set(listaAno) : mesesFiltro > 0 ? new Set(ultimasCompetencias(hoje, mesesFiltro)) : null;
 
     let [folhasRaw, funcionarios, vinculos, saidas] = await Promise.all([
       lerCompleto(db, 'FolhaPagamento', {}),
@@ -573,7 +575,9 @@ export default async function(req) {
     const saldoDe = lista => r2(lista.reduce((t, c) => t + Math.max(0, c.diferenca), 0));
 
     // Resumo mês a mês para os 12 meses auditados
-    const competenciasLista = mesesFiltro > 0
+    const competenciasLista = listaAno
+      ? listaAno
+      : mesesFiltro > 0
       ? ultimasCompetencias(hoje, mesesFiltro)
       : [...new Set(todas.map(c => c.competencia))].sort();
 
@@ -627,7 +631,7 @@ export default async function(req) {
         meses: mesesFiltro || competenciasLista.length,
         inicio: competenciasLista[0] || null,
         fim: competenciasLista[competenciasLista.length - 1] || null,
-        label: mesesFiltro > 0 ? `Últimos ${mesesFiltro} meses (${competenciasLista[0]} a ${competenciasLista[competenciasLista.length - 1]})` : 'Histórico Completo',
+        label: listaAno ? `Janeiro a dezembro de ${anoFiltro}` : mesesFiltro > 0 ? `Últimos ${mesesFiltro} meses (${competenciasLista[0]} a ${competenciasLista[competenciasLista.length - 1]})` : 'Histórico Completo',
       },
       totais: {
         devido: r2(todas.reduce((t, c) => t + c.liquido, 0)),

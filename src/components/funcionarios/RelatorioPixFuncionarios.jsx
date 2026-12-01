@@ -7,6 +7,10 @@ import RelatorioPixLinha from './RelatorioPixLinha';
 import StatCardAuditoriaPix from './rastreio/StatCardAuditoriaPix';
 import ResumoMesesAuditoriaPix from './rastreio/ResumoMesesAuditoriaPix';
 import PlanoCorrecaoPixPanel from './rastreio/PlanoCorrecaoPixPanel';
+import BaixasDialog from '@/components/baixas/BaixasDialog';
+
+const CORRETAS = ['correto', 'correto_fora_janela'];
+const ANO_ATUAL = new Date().getFullYear();
 
 export default function RelatorioPixFuncionarios() {
   const [dados, setDados] = useState(null);
@@ -14,15 +18,19 @@ export default function RelatorioPixFuncionarios() {
   const [aplicando, setAplicando] = useState(false);
   const [ultimoResultado, setUltimoResultado] = useState(null);
   const [erro, setErro] = useState(null);
-  const [janelaMeses, setJanelaMeses] = useState(12);
+  const [modoPeriodo, setModoPeriodo] = useState('12');
+  const [ano, setAno] = useState(new Date().getFullYear());
+  const [baixa, setBaixa] = useState(null);
   const [competenciaFiltro, setCompetenciaFiltro] = useState(null);
-  const [filtroClassificacao, setFiltroClassificacao] = useState('todos');
+  const [filtroClassificacao, setFiltroClassificacao] = useState('divergencias');
+  const janelaMeses = modoPeriodo === 'ano' ? `ano-${ano}` : 12;
+  const paramsPeriodo = modoPeriodo === 'ano' ? { ano } : { meses: 12 };
 
-  async function load(meses = janelaMeses) {
+  async function load() {
     setLoading(true);
     setErro(null);
     try {
-      const res = await relatorioPixFuncionarios({ meses });
+      const res = await relatorioPixFuncionarios(paramsPeriodo);
       setDados(res?.data || null);
     } catch (err) {
       setErro(err.message);
@@ -34,7 +42,7 @@ export default function RelatorioPixFuncionarios() {
     setAplicando(true);
     setErro(null);
     try {
-      const res = await relatorioPixFuncionarios({ meses: janelaMeses, acao: 'aplicar_correcoes' });
+      const res = await relatorioPixFuncionarios({ ...paramsPeriodo, acao: 'aplicar_correcoes' });
       if (res?.data) {
         setDados(res.data);
         setUltimoResultado(res.data.execucao_correcao || null);
@@ -44,13 +52,14 @@ export default function RelatorioPixFuncionarios() {
     }
     setAplicando(false);
   }
-  useEffect(() => { load(janelaMeses); }, [janelaMeses]);
+  useEffect(() => { load(); }, [janelaMeses]);
 
   const funcionariosFiltrados = useMemo(() => {
     if (!dados?.funcionarios) return [];
     return dados.funcionarios.map(f => {
       const comps = f.competencias.filter(c => {
         if (competenciaFiltro && c.competencia !== competenciaFiltro) return false;
+        if (filtroClassificacao === 'divergencias') return !CORRETAS.includes(c.classificacao_auditoria);
         if (filtroClassificacao !== 'todos' && c.classificacao_auditoria !== filtroClassificacao) return false;
         return true;
       });
@@ -88,7 +97,7 @@ export default function RelatorioPixFuncionarios() {
     const blob = new Blob([lines.join('\n')], { type: 'text/csv;charset=utf-8;' });
     const a = document.createElement('a');
     a.href = URL.createObjectURL(blob);
-    a.download = `auditoria_pix_folha_${janelaMeses}m.csv`;
+    a.download = `auditoria_pix_folha_${modoPeriodo === 'ano' ? ano : '12m'}.csv`;
     a.click();
   }
 
@@ -129,23 +138,24 @@ export default function RelatorioPixFuncionarios() {
         <div className="flex items-center gap-2 flex-wrap">
           <div className="inline-flex rounded-lg border bg-muted/30 p-0.5 text-xs">
             <button
-              onClick={() => setJanelaMeses(12)}
-              className={`px-3 py-1.5 rounded-md font-semibold flex items-center gap-1.5 transition-colors ${janelaMeses === 12 ? 'bg-card shadow-sm text-foreground' : 'text-muted-foreground hover:text-foreground'}`}
+              onClick={() => { setModoPeriodo('12'); setCompetenciaFiltro(null); }}
+              className={`px-3 py-1.5 rounded-md font-semibold flex items-center gap-1.5 transition-colors ${modoPeriodo === '12' ? 'bg-card shadow-sm text-foreground' : 'text-muted-foreground hover:text-foreground'}`}
             >
               <CalendarRange className="w-3.5 h-3.5" /> Últimos 12 meses
             </button>
             <button
-              onClick={() => setJanelaMeses(0)}
-              className={`px-3 py-1.5 rounded-md font-semibold transition-colors ${janelaMeses === 0 ? 'bg-card shadow-sm text-foreground' : 'text-muted-foreground hover:text-foreground'}`}
+              onClick={() => { setModoPeriodo('ano'); setCompetenciaFiltro(null); }}
+              className={`px-3 py-1.5 rounded-md font-semibold transition-colors ${modoPeriodo === 'ano' ? 'bg-card shadow-sm text-foreground' : 'text-muted-foreground hover:text-foreground'}`}
             >
-              Histórico completo
+              Jan–Dez
             </button>
+            {modoPeriodo === 'ano' && (
+              <select value={ano} onChange={e => { setAno(Number(e.target.value)); setCompetenciaFiltro(null); }} className="ml-1 rounded-md border bg-card px-1.5 text-xs font-semibold">
+                {[ANO_ATUAL + 1, ANO_ATUAL, ANO_ATUAL - 1, ANO_ATUAL - 2].map(a => <option key={a} value={a}>{a}</option>)}
+              </select>
+            )}
           </div>
-          <Button variant="default" size="sm" onClick={aplicarCorrecoes} disabled={aplicando} className="gap-1.5">
-            <ShieldCheck className="w-3.5 h-3.5" />
-            {aplicando ? 'Aplicando correções...' : 'Sincronizar / Corrigir Vínculos PIX'}
-          </Button>
-          <Button variant="outline" size="sm" onClick={() => load(janelaMeses)} className="gap-1.5">
+          <Button variant="outline" size="sm" onClick={() => load()} className="gap-1.5">
             <RefreshCw className="w-3.5 h-3.5" /> Atualizar
           </Button>
           <Button variant="outline" size="sm" onClick={exportar} className="gap-1.5">
@@ -223,8 +233,6 @@ export default function RelatorioPixFuncionarios() {
       <PlanoCorrecaoPixPanel
         plano={plano}
         competenciaFiltro={competenciaFiltro}
-        onAplicarCorrecoes={aplicarCorrecoes}
-        aplicando={aplicando}
       />
 
       {/* Filtro de categorias da lista por funcionário */}
@@ -232,8 +240,7 @@ export default function RelatorioPixFuncionarios() {
         <div className="flex items-center gap-1.5 flex-wrap text-xs">
           <span className="font-semibold text-muted-foreground mr-1">Filtrar competências por diagnóstico:</span>
           {[
-            ['todos', 'Todas'],
-            ['correto', 'Corretas (5º–7º DU)'],
+            ['divergencias', 'Todas as divergências'],
             ['candidato_sem_vinculo', 'Com PIX candidato'],
             ['revisar', 'Revisar vínculo / tipo'],
             ['possivel_duplicidade', 'Possível duplicidade'],
@@ -273,7 +280,7 @@ export default function RelatorioPixFuncionarios() {
               {f.total_adiantamentos > 0 && <span className="text-yellow-700">Vales: <b>{formatCurrency(f.total_adiantamentos)}</b></span>}
             </div>
           </div>
-          {f.competencias.map(c => <RelatorioPixLinha key={`${c.competencia}-${c.tipo}-${c.folha_id || ''}`} comp={c} />)}
+          {f.competencias.map(c => <RelatorioPixLinha key={`${c.competencia}-${c.tipo}-${c.folha_id || ''}`} comp={c} onResolver={() => setBaixa([{ tipo: 'FolhaPagamento', id: c.folha_id, descricao: `${f.funcionario} · ${c.competencia}` }])} />)}
         </div>
       ))}
 
@@ -297,6 +304,11 @@ export default function RelatorioPixFuncionarios() {
                 )}
                 <span className="flex-1 truncate text-muted-foreground">{p.descricao}</span>
                 <span className="font-bold tabular-nums shrink-0">{formatCurrency(p.valor)}</span>
+                {p.lancamento_id && (
+                  <Button size="sm" variant="outline" className="h-6 text-[11px] px-2" onClick={() => setBaixa([{ tipo: 'LancamentoBancario', id: p.lancamento_id, descricao: `${p.funcionario} · ${formatDate(p.data)}` }])}>
+                    Resolver em Baixas
+                  </Button>
+                )}
               </div>
             ))}
           </div>
@@ -306,9 +318,11 @@ export default function RelatorioPixFuncionarios() {
       {funcionariosFiltrados.length === 0 && (
         <div className="text-center py-16 text-muted-foreground border rounded-xl bg-card">
           <Search className="w-10 h-10 mx-auto mb-3 opacity-30" />
-          <p>Nenhuma folha encontrada para os filtros selecionados</p>
+          <p>Nenhuma divergência encontrada para os filtros selecionados</p>
         </div>
       )}
+
+      {baixa && <BaixasDialog registros={baixa} abaInicial="conciliar" onClose={() => setBaixa(null)} onSaved={() => load()} />}
     </div>
   );
 }
