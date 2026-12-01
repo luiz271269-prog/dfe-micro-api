@@ -4,7 +4,8 @@ import { Palmtree, Plus, AlertTriangle, Trash2, CheckCircle2, Calculator, Chevro
 import PeriodosAquisitivos from './PeriodosAquisitivos';
 import { Button } from '@/components/ui/button';
 import { formatCurrency, formatDate } from '@/lib/formatters';
-import { calcularSituacaoFerias, FERIAS_STATUS_CONFIG, SITUACAO_CONFIG } from '@/lib/feriasEngine';
+import { FERIAS_STATUS_CONFIG, SITUACAO_CONFIG } from '@/lib/feriasEngine';
+import { feriasPorPeriodo, hojeFerias } from './feriasPorPeriodo';
 import FeriasForm from './FeriasForm';
 import SimuladorFerias from './SimuladorFerias';
 import SimulacaoDocumentoButton from '@/components/funcionarios/documentos/SimulacaoDocumentoButton';
@@ -35,11 +36,16 @@ export default function ControleFerias({ funcionarios }) {
 
   const ativos = useMemo(() => funcionarios.filter((f) => f.status !== 'desligado'), [funcionarios]);
 
-  const situacoes = useMemo(() => ativos.map((func) => ({
-    func,
-    ferias: ferias.filter((f) => f.funcionario_nome === func.nome),
-    sit: calcularSituacaoFerias(func, ferias.filter((f) => f.funcionario_nome === func.nome)),
-  })).sort((a, b) => (a.sit.diasParaLimite ?? 99999) - (b.sit.diasParaLimite ?? 99999)), [ativos, ferias]);
+  const hoje = hojeFerias();
+  const situacoes = useMemo(() => ativos.map(func => {
+    const dados = feriasPorPeriodo(func, ferias, hoje);
+    const dias = dados.diasParaLimite;
+    const status = !func.data_admissao ? 'sem_dados' : dias == null ? 'em_dia' : dias < 0 ? 'vencida' : dias <= 90 ? 'atencao' : 'em_dia';
+    const proximaFerias = dados.validos.filter(r => r.data_inicio_gozo > hoje && r.status !== 'concluida')
+      .sort((a, b) => a.data_inicio_gozo.localeCompare(b.data_inicio_gozo))[0];
+    const emGozo = dados.validos.some(r => r.status !== 'concluida' && r.data_inicio_gozo <= hoje && r.data_fim_gozo >= hoje);
+    return { func, sit: { ...dados, status, proximaFerias, emGozo, limiteConcessivo: dados.pendentes[0]?.limite } };
+  }).sort((a, b) => (a.sit.diasParaLimite ?? 99999) - (b.sit.diasParaLimite ?? 99999)), [ativos, ferias, hoje]);
 
   const vencidas = situacoes.filter((s) => s.sit.status === 'vencida');
   const atencao = situacoes.filter((s) => s.sit.status === 'atencao');
@@ -70,7 +76,7 @@ export default function ControleFerias({ funcionarios }) {
           {vencidas.map(({ func, sit }) => (
             <div key={func.id} className="flex items-center gap-3 bg-red-50 border border-red-200 rounded-xl px-4 py-3 text-sm">
               <AlertTriangle className="w-4 h-4 text-red-600 shrink-0" />
-              <p className="text-red-800"><b>{func.nome}</b>: limite concessivo venceu em <b>{formatDate(sit.limiteConcessivo)}</b> — férias devem ser pagas em dobro (CLT art. 137). Saldo: {sit.saldoDias} dias ({sit.pendentes} período(s)).</p>
+              <p className="text-red-800"><b>{func.nome}</b>: o período mais antigo com saldo registrado venceu em <b>{formatDate(sit.limiteConcessivo)}</b>. Confira o histórico antes de apurar eventual dobra.</p>
             </div>
           ))}
           {atencao.map(({ func, sit }) => (
@@ -98,16 +104,15 @@ export default function ControleFerias({ funcionarios }) {
                 <tr className="border-b bg-muted/30 text-xs">
                   <th className="text-left px-4 py-2.5 font-semibold text-muted-foreground">Funcionário</th>
                   <th className="text-left px-3 py-2.5 font-semibold text-muted-foreground">Admissão</th>
-                  <th className="text-center px-3 py-2.5 font-semibold text-muted-foreground">Direito (dias)</th>
-                  <th className="text-center px-3 py-2.5 font-semibold text-muted-foreground">Usados (dias)</th>
-                  <th className="text-center px-3 py-2.5 font-semibold text-muted-foreground">Saldo (dias)</th>
+                  <th className="text-center px-3 py-2.5 font-semibold text-muted-foreground">Períodos completos</th>
+                  <th className="text-center px-3 py-2.5 font-semibold text-muted-foreground">Períodos com saldo</th>
                   <th className="text-left px-3 py-2.5 font-semibold text-muted-foreground">Limite Concessivo</th>
                   <th className="text-left px-3 py-2.5 font-semibold text-muted-foreground">Próximas Férias</th>
                   <th className="text-center px-3 py-2.5 font-semibold text-muted-foreground">Situação</th>
                 </tr>
               </thead>
               <tbody>
-                {situacoes.map(({ func, sit, ferias: fer }) => {
+                {situacoes.map(({ func, sit }) => {
                   const sc = SITUACAO_CONFIG[sit.status] || SITUACAO_CONFIG.sem_dados;
                   const aberto = expandido === func.id;
                   return (
@@ -120,9 +125,8 @@ export default function ControleFerias({ funcionarios }) {
                         </span>
                       </td>
                       <td className="px-3 py-2.5 text-xs text-muted-foreground">{formatDate(func.data_admissao)}</td>
-                      <td className="px-3 py-2.5 text-center tabular-nums">{sit.diasDireito}</td>
-                      <td className="px-3 py-2.5 text-center tabular-nums">{sit.diasUsados}</td>
-                      <td className={`px-3 py-2.5 text-center tabular-nums font-bold ${sit.saldoDias > 30 ? 'text-red-600' : sit.saldoDias > 0 ? 'text-orange-600' : 'text-green-700'}`}>{sit.saldoDias}</td>
+                      <td className="px-3 py-2.5 text-center tabular-nums">{sit.periodos.filter(p => !p.emCurso).length}</td>
+                      <td className="px-3 py-2.5 text-center tabular-nums">{sit.pendentes.length}</td>
                       <td className="px-3 py-2.5 text-xs">{sit.limiteConcessivo ? formatDate(sit.limiteConcessivo) : '—'}</td>
                       <td className="px-3 py-2.5 text-xs">
                         {sit.proximaFerias ? `${formatDate(sit.proximaFerias.data_inicio_gozo)} → ${formatDate(sit.proximaFerias.data_fim_gozo)}` : sit.emGozo ? 'Em gozo agora' : '—'}
@@ -133,8 +137,8 @@ export default function ControleFerias({ funcionarios }) {
                     </tr>
                     {aberto && (
                       <tr className="border-b bg-muted/10">
-                        <td colSpan={8} className="px-6 py-3">
-                          <PeriodosAquisitivos func={func} ferias={fer} />
+                        <td colSpan={7} className="px-6 py-3">
+                          <PeriodosAquisitivos periodos={sit.periodos} semPeriodo={sit.semPeriodo} hoje={hoje} />
                         </td>
                       </tr>
                     )}

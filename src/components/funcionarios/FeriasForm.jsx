@@ -6,7 +6,9 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Switch } from '@/components/ui/switch';
 import { Select, SelectTrigger, SelectValue, SelectContent, SelectItem } from '@/components/ui/select';
-import { calcularFimGozo, calcularSituacaoFerias, simularCustoFerias } from '@/lib/feriasEngine';
+import { calcularFimGozo, simularCustoFerias } from '@/lib/feriasEngine';
+import { correspondeAoPeriodo, feriasPorPeriodo } from './feriasPorPeriodo';
+import PeriodoAquisitivoSelect from './PeriodoAquisitivoSelect';
 import { criarFolha, validarFolha, validarAdmissaoFuncionario, erroFolha } from '@/components/funcionarios/folha/folhaOperacoes';
 import DocumentoTrabalhistaImportador from '@/components/funcionarios/documentos/DocumentoTrabalhistaImportador';
 import CalculoManualSeparado from '@/components/funcionarios/documentos/CalculoManualSeparado';
@@ -28,33 +30,44 @@ export default function FeriasForm({ open, onClose, funcionarios, ferias, onSave
   const func = funcionarios.find((f) => f.nome === form.funcionario_nome);
   const dataFim = calcularFimGozo(form.data_inicio_gozo, parseInt(form.dias_gozo) || 0);
   const valorSugerido = func?.salario_base ? (func.salario_base * (4 / 3)).toFixed(2) : '';
+  const periodos = func ? feriasPorPeriodo(func, ferias).periodos.filter(p => !p.emCurso).reverse() : [];
+  const periodo = periodos.find(p => correspondeAoPeriodo(form, p));
+  const gozo = Number(form.dias_gozo);
+  const abono = Number(form.dias_abono || 0);
 
   async function handleSubmit(e) {
     e.preventDefault();
     if (!func || !dataFim) return;
     if (saving || importando) return;
+    if (!periodo || form.data_inicio_gozo < periodo.adquiridoEm) { setError('Selecione um período aquisitivo completo antes do início do gozo.'); return; }
+    if (!Number.isInteger(gozo) || gozo < 1 || !Number.isInteger(abono) || abono < 0) { setError('Informe os dias de gozo e abono em números inteiros.'); return; }
     if (documento && !documento.revisado) { setError('Confira o documento antes de salvar.'); return; }
     if (documento && ['valor_documento_bruto','valor_documento_descontos','valor_documento_liquido'].some(k => form[k] === '' || form[k] === undefined)) { setError('Confira e preencha bruto, descontos e líquido do documento (zero quando não houver desconto).'); return; }
     if (documento && Math.abs(Number(form.valor_documento_bruto) - Number(form.valor_documento_descontos) - Number(form.valor_documento_liquido)) > 0.01) { setError('Bruto menos descontos deve corresponder ao líquido do documento.'); return; }
     if (documento?.dados.data_fim_gozo && documento.dados.data_fim_gozo !== dataFim) { setError('Confira o início e os dias de gozo: o fim calculado difere do documento.'); return; }
     setSaving(true); setError('');
     try {
-    await validarAdmissaoFuncionario(func, [form.data_inicio_gozo, dataFim, form.data_pagamento, form.periodo_aquisitivo_inicio, form.periodo_aquisitivo_fim]);
+    const historico = await base44.entities.FeriasFuncionario.filter({ $or: [{ funcionario_id: func.id }, { funcionario_nome: func.nome }] }, { limit: 500 });
+    if (historico.has_more) throw new Error('Não foi possível conferir todo o histórico deste funcionário. Nenhuma férias foi registrada.');
+    const saldoAtual = feriasPorPeriodo(func, historico.items).periodos.find(p => p.inicio === periodo.inicio);
+    if (!saldoAtual || saldoAtual.divergente || gozo + abono > saldoAtual.disponivel || abono + saldoAtual.vendidos > 10) {
+      throw new Error('Gozo e abono precisam caber no saldo disponível do período, com até 10 dias vendidos no total. Confira os lançamentos anteriores.');
+    }
+    await validarAdmissaoFuncionario(func, [form.data_inicio_gozo, dataFim, form.data_pagamento, periodo.inicio, periodo.fim]);
     const competencia = form.data_inicio_gozo.slice(0, 7);
     const existentes = await base44.entities.FolhaPagamento.filter({ funcionario_id: func.id, competencia, tipo: 'ferias' }, { limit: 1 });
     let folhaId = existentes.items[0]?.id;
     if (documento && folhaId && (Math.abs((existentes.items[0].salario_bruto || 0) - Number(form.valor_documento_bruto)) > 0.01 || Math.abs((existentes.items[0].salario_liquido || 0) - Number(form.valor_documento_liquido)) > 0.01)) throw new Error('Já existe folha de férias com valores diferentes nesta competência. Revise essa folha antes de vincular o documento; pagamentos existentes não serão alterados automaticamente.');
     if (!folhaId) await validarFolha({ funcionario_id: func.id, competencia, tipo: 'ferias' });
-    const sit = calcularSituacaoFerias(func, ferias.filter((f) => f.funcionario_nome === func.nome));
     const record = {
       funcionario_id: func.id,
       funcionario_nome: func.nome,
-      periodo_aquisitivo_inicio: form.periodo_aquisitivo_inicio || (sit.aquisitivoFim ? sit.aquisitivoFim.slice(0, 4) - 1 + sit.aquisitivoFim.slice(4) : undefined),
-      periodo_aquisitivo_fim: form.periodo_aquisitivo_fim || sit.aquisitivoFim || undefined,
+      periodo_aquisitivo_inicio: periodo.inicio,
+      periodo_aquisitivo_fim: periodo.fim,
       data_inicio_gozo: form.data_inicio_gozo,
       data_fim_gozo: dataFim,
-      dias_gozo: parseInt(form.dias_gozo) || 30,
-      dias_abono: parseInt(form.dias_abono) || 0,
+      dias_gozo: gozo,
+      dias_abono: abono,
       pagamento_adiantado: form.pagamento_adiantado,
       data_pagamento: form.data_pagamento || undefined,
       valor_pago: parseFloat(form.valor_pago) || undefined,
@@ -64,7 +77,6 @@ export default function FeriasForm({ open, onClose, funcionarios, ferias, onSave
       ...dadosDocumentoSalvos(documento, simulacao),
       ...(documento ? { valor_documento_bruto:Number(form.valor_documento_bruto), valor_documento_descontos:Number(form.valor_documento_descontos), valor_documento_liquido:Number(form.valor_documento_liquido) } : {}),
     };
-    await validarAdmissaoFuncionario(func, [record.periodo_aquisitivo_inicio, record.periodo_aquisitivo_fim]);
     const created = await base44.entities.FeriasFuncionario.create(record);
     // Alimenta as datas no cadastro — a geração automática da folha de férias usa esses campos
     await base44.entities.Funcionario.update(func.id, {
@@ -112,9 +124,8 @@ export default function FeriasForm({ open, onClose, funcionarios, ferias, onSave
           <DocumentoTrabalhistaImportador tipo="ferias" value={documento} onChange={receberDocumento} onBusy={setImportando} disabled={saving} />
           {documento && !form.funcionario_nome && <p className="text-sm text-warning">Nome importado: {documento.dados.funcionario_nome || 'não identificado'}; selecione e confirme o funcionário cadastrado.</p>}
           {documento && <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">{[['valor_documento_bruto','Bruto do documento'],['valor_documento_descontos','Descontos do documento'],['valor_documento_liquido','Líquido do documento']].map(([k,l]) => <div key={k}><Label>{l}</Label><Input type="number" min="0" step="0.01" required value={form[k] ?? ''} onChange={e => setForm({ ...form,[k]:e.target.value })} /></div>)}</div>}
-          {documento && <div className="grid grid-cols-2 gap-3">{[['periodo_aquisitivo_inicio','Período aquisitivo: início'],['periodo_aquisitivo_fim','Período aquisitivo: fim']].map(([k,l]) => <div key={k}><Label>{l}</Label><Input type="date" value={form[k] || ''} onChange={e => setForm({ ...form,[k]:e.target.value })} /></div>)}</div>}
           <div><Label>Funcionário</Label>
-            <Select value={form.funcionario_nome} onValueChange={(v) => setForm({ ...form, funcionario_nome: v })}>
+            <Select value={form.funcionario_nome} onValueChange={v => setForm({ ...form, funcionario_nome: v, periodo_aquisitivo_inicio: '', periodo_aquisitivo_fim: '' })}>
               <SelectTrigger><SelectValue placeholder="Selecionar..." /></SelectTrigger>
               <SelectContent>
                 {funcionarios.filter((f) => f.status !== 'desligado').map((f) => (
@@ -123,12 +134,15 @@ export default function FeriasForm({ open, onClose, funcionarios, ferias, onSave
               </SelectContent>
             </Select>
           </div>
+          <PeriodoAquisitivoSelect periodos={periodos} periodo={periodo} bloqueado={saving || importando}
+            pendencia={!!(func && documento && !periodo && (documento.dados.periodo_aquisitivo_inicio || documento.dados.periodo_aquisitivo_fim))}
+            onChange={p => setForm({ ...form, periodo_aquisitivo_inicio: p.inicio, periodo_aquisitivo_fim: p.fim })} />
           <div className="grid grid-cols-3 gap-3">
             <div><Label>Início do Gozo</Label><Input type="date" min={func?.data_admissao} value={form.data_inicio_gozo} onChange={(e) => setForm({ ...form, data_inicio_gozo: e.target.value })} required /></div>
             <div><Label>Dias de Gozo</Label><Input type="number" min="1" max="30" value={form.dias_gozo} onChange={(e) => setForm({ ...form, dias_gozo: e.target.value })} required /></div>
             <div><Label>Abono (vendidos)</Label><Input type="number" min="0" max="10" value={form.dias_abono} onChange={(e) => setForm({ ...form, dias_abono: e.target.value })} /></div>
           </div>
-          {dataFim && <p className="text-xs text-muted-foreground">Fim do gozo: <b>{dataFim.split('-').reverse().join('/')}</b> — dias picados são aceitos e descontam do saldo do período aquisitivo mais antigo</p>}
+          {dataFim && <p className="text-xs text-muted-foreground">Fim do gozo: <b>{dataFim.split('-').reverse().join('/')}</b>. Gozo e abono são descontados apenas do período selecionado.</p>}
           <div className="flex items-center justify-between bg-muted/40 rounded-lg p-3">
             <div>
               <Label className="cursor-pointer" htmlFor="adiantado">Pagamento adiantado</Label>
