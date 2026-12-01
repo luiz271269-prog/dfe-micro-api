@@ -355,6 +355,8 @@ export default function Funcionarios() {
     () => mesesAnteriores(competencia, 12).map(c => resumoCompetencia(folhasConsolidadas, funcionarios, c)),
     [folhasConsolidadas, funcionarios, competencia]
   );
+  const fimAnoFolha = `${competencia.slice(0, 4)}-12`;
+  const resumosNavegacao = useMemo(() => mesesAnteriores(fimAnoFolha, 12).map(c => resumoCompetencia(folhasConsolidadas, funcionarios, c)), [fimAnoFolha, folhasConsolidadas, funcionarios]);
   const resumoAtual = resumos12[resumos12.length - 1];
   const resumoAnterior = resumos12[resumos12.length - 2];
 
@@ -547,7 +549,7 @@ export default function Funcionarios() {
       {/* ABA 2 — Folha de Pagamento */}
       {activeTab === 'folha' && (
         <BaixasSelecao registros={folhasMes.filter(f=>!f._semFolha).map(f=>({tipo:'FolhaPagamento',id:f.id,descricao:`${f.funcionario_nome} · ${f.competencia}`}))} onSaved={loadData}>
-          <NavegacaoTemporalFolha resumos={resumos12} competencia={competencia} onChange={setCompetencia} />
+          <NavegacaoTemporalFolha resumos={resumosNavegacao} competencia={competencia} onChange={setCompetencia} />
           <PeriodoPagamentoFolha competencia={competencia} />
 
           <KPIsFolha atual={resumoAtual} anterior={resumoAnterior} totalPago={totalPago} totalSaldo={totalSaldo} />
