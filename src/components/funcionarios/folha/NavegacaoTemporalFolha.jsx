@@ -2,6 +2,7 @@ import { CalendarDays } from 'lucide-react';
 import { Input } from '@/components/ui/input';
 import { formatCurrency } from '../../../lib/formatters';
 import { rotuloMesCurto } from '../../../lib/folhaDashboardEngine';
+import Card13 from './Card13Salario';
 
 export default function NavegacaoTemporalFolha({ resumos, competencia, onChange }) {
   return (
@@ -27,6 +28,7 @@ export default function NavegacaoTemporalFolha({ resumos, competencia, onChange 
           );
         })}
       </div>
+      <Card13 resumos={resumos} competencia={competencia} />
     </div>
   );
 }
