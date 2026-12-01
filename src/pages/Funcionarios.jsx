@@ -494,6 +494,7 @@ export default function Funcionarios() {
           ['funcionarios', 'Funcionários', Users],
           ['folha', 'Folha de Pagamento', Wallet],
           ['conferencia', 'Conferência da Folha + PIX', ScanSearch],
+          ['ferias', 'Férias', Palmtree],
           ['rescisoes', 'Rescisões', UserMinus],
         ]}
       />
@@ -542,11 +543,6 @@ export default function Funcionarios() {
               <p>Nenhum funcionário ativo cadastrado</p>
             </div>
           )}
-
-          <div className="border-t pt-6">
-            <h3 className="text-base font-bold mb-3 flex items-center gap-2"><Palmtree className="w-4 h-4 text-blue-500" /> Férias</h3>
-            <ControleFerias funcionarios={funcionarios} />
-          </div>
 
           <div className="border-t pt-6">
             <h3 className="text-base font-bold mb-3 flex items-center gap-2"><Clock className="w-4 h-4 text-orange-500" /> Banco de Horas</h3>
@@ -685,7 +681,7 @@ export default function Funcionarios() {
 
       {activeTab === 'conferencia' && <ConferenciaFolha competencia={competencia} onChangeCompetencia={setCompetencia} />}
 
-      {/* ABA 5 — Rescisões */}
+      {activeTab === 'ferias' && <ControleFerias funcionarios={funcionarios} />}
       {activeTab === 'rescisoes' && <RescisoesTab funcionarios={funcionarios} onChanged={loadData} />}
 
 
