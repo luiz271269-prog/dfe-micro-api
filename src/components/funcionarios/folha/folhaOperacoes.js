@@ -3,8 +3,8 @@ export async function validarFolha(data) {
   const res = await gerenciarFolha({ action: 'validar', data });
   return res.data;
 }
-export async function criarFolha(data) {
-  const res = await gerenciarFolha({ action: 'criar', data });
+export async function criarFolha(data, confirmacao) {
+  const res = await gerenciarFolha(confirmacao ? { action: 'criar_mensal_com_salario', data, salario_anterior: confirmacao.salarioAnterior } : { action: 'criar', data });
   return res.data.folha;
 }
 export async function validarAdmissaoFuncionario(funcionario, datas = [], competencia) {

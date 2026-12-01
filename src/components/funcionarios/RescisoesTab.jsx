@@ -6,6 +6,7 @@ import { formatCurrency, formatDate } from '@/lib/formatters';
 import { TIPOS_RESCISAO } from '@/lib/rescisaoEngine';
 import RescisaoForm from './RescisaoForm';
 import HomologacaoRescisao from './HomologacaoRescisao';
+import RascunhosRescisao from '@/components/funcionarios/rascunho/RascunhosRescisao';
 import SimulacaoDocumentoButton from '@/components/funcionarios/documentos/SimulacaoDocumentoButton';
 import AnexoTrabalhistaButton from '@/components/funcionarios/documentos/AnexoTrabalhistaButton';
 
@@ -42,9 +43,10 @@ export default function RescisoesTab({ funcionarios, onChanged }) {
 
   return (
     <div className="space-y-4">
+      <RascunhosRescisao funcionarios={funcionarios} />
       <div className="flex items-center justify-between">
         <p className="text-xs font-bold uppercase tracking-widest text-muted-foreground">Rescisões de Contrato</p>
-        <Button size="sm" onClick={() => setShowForm(true)} className="gap-2"><Plus className="w-4 h-4" /> Nova Rescisão</Button>
+        <Button size="sm" onClick={() => setShowForm(true)} className="gap-2"><Plus className="w-4 h-4" /> Registrar rescisão</Button>
       </div>
 
       {rescisoes.length === 0 ? (

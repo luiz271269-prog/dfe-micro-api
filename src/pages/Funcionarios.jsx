@@ -35,6 +35,7 @@ import MensagemLink from '../components/shared/MensagemLink';
 import BaixaManualButton from '@/components/shared/BaixaManualButton';
 import { calcularINSS, calcularFGTS } from '../lib/encargosEngine';
 import { gerarFolhasPendentes } from '@/functions/gerarFolhasPendentes';
+import ConfirmarSalariosFolha from '@/components/funcionarios/folha/ConfirmarSalariosFolha';
 import { consolidarFolhasPorFuncionario } from '../lib/folhaIdentidade';
 import { criarFolha, erroFolha } from '@/components/funcionarios/folha/folhaOperacoes';
 import { gerenciarFolha } from '@/functions/gerenciarFolha';
@@ -221,6 +222,7 @@ export default function Funcionarios() {
     data_pagamento: '', status: 'pendente', fgts_valor: '0', empresa: 'NeuralTec'
   });
   const [gerando, setGerando] = useState(false);
+  const [confirmacaoFolha, setConfirmacaoFolha] = useState(null);
   const [salvandoFolha, setSalvandoFolha] = useState(false);
   const [erroFormularioFolha, setErroFormularioFolha] = useState('');
   const [semFolha, setSemFolha] = useState([]);
@@ -246,23 +248,29 @@ export default function Funcionarios() {
     finally { setCarregandoAusentes(false); }
   }
 
-  async function handleGerarFolhas() {
+  async function consultarSalarios() {
+    const alvo = competencia;
+    setConfirmacaoFolha({ competencia: alvo, itens: null, erro: '' });
     setGerando(true);
     try {
-      const res = await gerarFolhasPendentes({ competencia });
-      const { folhas_geradas = 0, competencia_alvo, detalhes = [] } = res?.data || {};
-      setToastFolha({
-        type: folhas_geradas > 0 ? 'success' : 'info',
-        msg: folhas_geradas > 0
-          ? `✓ ${folhas_geradas} folha(s) gerada(s) até ${competencia_alvo}: ${[...new Set(detalhes.map(d => d.funcionario.split(' ')[0]))].join(', ')}`
-          : `Nenhuma folha elegível para gerar em ${competencia_alvo}: folhas existentes e admissões/rescisões foram respeitadas.`, 
-      });
-      loadData();
-    } catch (err) {
-      setToastFolha({ type: 'error', msg: `Erro: ${err.message}` });
-    }
-    setGerando(false);
-    setTimeout(() => setToastFolha(null), 10000);
+      const { data } = await gerarFolhasPendentes({ competencia: alvo, validate_only: true });
+      setConfirmacaoFolha({ competencia: alvo, itens: data.detalhes, erro: '' });
+    } catch (err) { setConfirmacaoFolha({ competencia: alvo, itens: null, erro: erroFolha(err) }); }
+    finally { setGerando(false); }
+  }
+
+  async function handleGerarFolhas(salarios) {
+    const alvo = confirmacaoFolha.competencia;
+    setGerando(true);
+    try {
+      const { data } = await gerarFolhasPendentes({ competencia: alvo, salarios });
+      const erros = data.erros || [];
+      setToastFolha({ type: erros.length ? 'error' : data.folhas_geradas ? 'success' : 'info', msg: `${data.folhas_geradas} folha(s) gerada(s) para ${alvo}.${erros.length ? ' Algumas folhas não foram geradas; consulte os detalhes.' : ''}` });
+      setConfirmacaoFolha(erros.length ? { competencia: alvo, itens: null, erro: erros.join(' ') } : null);
+      setTimeout(() => setToastFolha(null), 10000);
+      await loadData();
+    } catch (err) { setConfirmacaoFolha({ competencia: alvo, itens: null, erro: erroFolha(err) }); }
+    finally { setGerando(false); }
   }
   const [toastFolha, setToastFolha] = useState(null);
 
@@ -327,8 +335,9 @@ export default function Funcionarios() {
       comissao: parseFloat(folhaForm.comissao)||0,
       salario_liquido: liquido,
       fgts_valor: parseFloat(folhaForm.fgts_valor)||0,
-    });
+    }, folhaForm.tipo === 'mensal' ? { salarioAnterior: folhaForm.salario_cadastrado ?? null } : null);
     setShowFolhaForm(false);
+    setFolhaForm(f => ({ ...f, funcionario_id: '', funcionario_nome: '', salario_bruto: '', salario_cadastrado: null }));
     await loadData();
     } catch (err) { setErroFormularioFolha(erroFolha(err)); }
     finally { setSalvandoFolha(false); }
@@ -433,7 +442,7 @@ export default function Funcionarios() {
         {activeTab === 'folha' && (
           <div className="flex gap-2 flex-wrap">
             <BotaoImportar tipo="folha_pagamento" />
-            <Button variant="outline" onClick={handleGerarFolhas} disabled={gerando} className="gap-2">
+            <Button variant="outline" onClick={consultarSalarios} disabled={gerando} className="gap-2">
               {gerando ? (
                 <><div className="w-3 h-3 border-2 border-primary/30 border-t-primary rounded-full animate-spin" /> Gerando...</>
               ) : (
@@ -730,6 +739,8 @@ export default function Funcionarios() {
         </DialogContent>
       </Dialog>
 
+      {confirmacaoFolha && <ConfirmarSalariosFolha {...confirmacaoFolha} ocupado={gerando} onClose={() => setConfirmacaoFolha(null)} onConfirmar={handleGerarFolhas} />}
+
       {/* Form nova folha */}
       <Dialog open={showFolhaForm} onOpenChange={setShowFolhaForm}>
         <DialogContent className="max-w-2xl max-h-[85vh] overflow-y-auto">
@@ -739,7 +750,7 @@ export default function Funcionarios() {
               <div><Label>Funcionário</Label>
                 <Select value={folhaForm.funcionario_id || ''} onValueChange={v => {
                   const f = funcionarios.find(fn => fn.id === v);
-                  setFolhaForm({...folhaForm, funcionario_id: v, funcionario_nome: f?.nome || '', salario_bruto: f?.salario_base?.toString() || '', empresa: f?.empresa || ''});
+                  setFolhaForm({...folhaForm, funcionario_id: v, funcionario_nome: f?.nome || '', salario_bruto: f?.salario_base?.toString() || '', salario_cadastrado: f?.salario_base ?? null, empresa: f?.empresa || ''});
                 }}>
                   <SelectTrigger><SelectValue placeholder="Selecionar..." /></SelectTrigger>
                   <SelectContent>{funcionarios.map(f => <SelectItem key={f.id} value={f.id}>{f.nome} · {f.empresa}</SelectItem>)}</SelectContent>
@@ -759,7 +770,7 @@ export default function Funcionarios() {
               </Select>
             </div>
             <div className="grid grid-cols-3 gap-4">
-              <div><Label>Salário Bruto</Label><Input type="number" step="0.01" value={folhaForm.salario_bruto} onChange={e => setFolhaForm({...folhaForm, salario_bruto: e.target.value})} required /></div>
+              <div><Label htmlFor="folha-salario">{folhaForm.tipo === 'mensal' ? 'Confirmar salário-base (R$)' : 'Salário Bruto'}</Label><Input id="folha-salario" type="number" min={folhaForm.tipo === 'mensal' ? '0.01' : undefined} step="0.01" value={folhaForm.salario_bruto} onChange={e => setFolhaForm({...folhaForm, salario_bruto: e.target.value})} required />{folhaForm.tipo === 'mensal' && folhaForm.funcionario_id && <p className="mt-1 text-xs text-muted-foreground">Cadastrado: {folhaForm.salario_cadastrado == null ? 'não informado' : formatCurrency(folhaForm.salario_cadastrado)}. O valor confirmado também será salvo no cadastro.</p>}</div>
               <div><Label>Horas Extras</Label><Input type="number" step="0.01" value={folhaForm.horas_extras} onChange={e => setFolhaForm({...folhaForm, horas_extras: e.target.value})} /></div>
               <div><Label>Comissão</Label><Input type="number" step="0.01" value={folhaForm.comissao} onChange={e => setFolhaForm({...folhaForm, comissao: e.target.value})} /></div>
             </div>
@@ -791,7 +802,7 @@ export default function Funcionarios() {
               </div>
             </div>
             {erroFormularioFolha && <p role="alert" className="text-sm text-destructive">{erroFormularioFolha}</p>}
-            <Button type="submit" className="w-full" disabled={salvandoFolha || !folhaForm.funcionario_id}>{salvandoFolha ? 'Salvando...' : 'Salvar Folha'}</Button>
+            <Button type="submit" className="w-full" disabled={salvandoFolha || !folhaForm.funcionario_id}>{salvandoFolha ? 'Salvando...' : folhaForm.tipo === 'mensal' ? 'Confirmar salário e gerar folha' : 'Salvar Folha'}</Button>
           </form>
         </DialogContent>
       </Dialog>

@@ -1,0 +1,63 @@
+{
+  "name": "RascunhoRescisao",
+  "type": "object",
+  "description": "Pr\u00e9-c\u00e1lculo de rescis\u00e3o isolado, sem desligamento, folha, baixa ou movimento financeiro.",
+  "properties": {
+    "funcionario_id": {
+      "type": "string"
+    },
+    "funcionario_nome": {
+      "type": "string"
+    },
+    "data_desligamento": {
+      "type": "string",
+      "format": "date"
+    },
+    "total_liquido": {
+      "type": "number"
+    },
+    "parametros": {
+      "type": "object",
+      "additionalProperties": true
+    },
+    "ajustes": {
+      "type": "object",
+      "additionalProperties": true
+    },
+    "verbas": {
+      "type": "object",
+      "additionalProperties": true
+    }
+  },
+  "required": [
+    "funcionario_id",
+    "funcionario_nome",
+    "data_desligamento",
+    "total_liquido",
+    "parametros",
+    "ajustes",
+    "verbas"
+  ],
+  "rls": {
+    "create": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "read": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "update": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "delete": {
+      "user_condition": {
+        "role": "admin"
+      }
+    }
+  }
+}
