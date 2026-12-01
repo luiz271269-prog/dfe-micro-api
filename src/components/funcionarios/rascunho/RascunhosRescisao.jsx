@@ -4,6 +4,7 @@ import { base44 } from '@/api/base44Client';
 import { Button } from '@/components/ui/button';
 import { formatCurrency, formatDate } from '@/lib/formatters';
 import RascunhoRescisaoForm from '@/components/funcionarios/rascunho/RascunhoRescisaoForm';
+import { REVISAO_RESCISAO } from '@/components/funcionarios/rascunho/rescisaoRascunho';
 
 export default function RascunhosRescisao({ funcionarios }) {
   const [form,setForm] = useState(null);
@@ -17,7 +18,7 @@ export default function RascunhosRescisao({ funcionarios }) {
     {q.isError && <p role="alert" className="text-sm text-destructive">Não foi possível carregar os rascunhos. <Button size="sm" variant="link" onClick={() => q.refetch()}>Tentar novamente</Button></p>}
     {q.isSuccess && !itens.length && <p className="text-sm text-muted-foreground">Nenhum rascunho salvo.</p>}
     {itens.map(r => <div className="flex flex-wrap items-center justify-between gap-2 border-t pt-3" key={r.id}>
-      <div className="text-sm"><strong>{r.funcionario_nome}</strong> <span className="text-muted-foreground">· {formatDate(r.data_desligamento)} · Rascunho</span><p>Líquido estimado: {formatCurrency(r.total_liquido)}</p></div>
+      <div className="text-sm"><strong>{r.funcionario_nome}</strong> <span className="text-muted-foreground">· {formatDate(r.data_desligamento)} · Rascunho</span><p>{r.parametros?.revisaoCalculo === REVISAO_RESCISAO ? `Líquido estimado: ${formatCurrency(r.total_liquido)}` : 'Estimativa antiga: revise e salve para atualizar o total.'}</p></div>
       <Button variant="outline" size="sm" onClick={() => setForm(r)}>Revisar rascunho</Button>
     </div>)}
     {q.hasNextPage && <Button variant="outline" size="sm" disabled={q.isFetchingNextPage} onClick={() => q.fetchNextPage()}>Carregar mais</Button>}
