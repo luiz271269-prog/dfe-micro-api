@@ -1,7 +1,7 @@
 import { useState, useEffect, useMemo } from 'react';
 import { base44 } from '@/api/base44Client';
-import { Plus, Search, AlertTriangle, Check, Receipt, TrendingUp, Clock } from 'lucide-react';
-import { GradientCard } from '../components/shared/GradientCard';
+import { Plus, AlertTriangle, Check } from 'lucide-react';
+import MosaicoCobrancas from '@/components/cobrancas/MosaicoCobrancas';
 import MonthNavigator, { ALL_MONTHS } from '../components/shared/MonthNavigator';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -102,8 +102,7 @@ export default function Cobrancas() {
     return Math.round((venc - hoje) / 86400000);
   };
 
-  const filtered = useMemo(() => {
-    return titulos.filter((t) => {
+  const passaFiltro = (t, quickFilter) => {
       // Filtro "vencendo esta semana" ignora filtro de mês — mostra todos nos próximos 7 dias
       if (quickFilter === 'semana') {
         if (t.status === 'pago') return false;
@@ -120,8 +119,9 @@ export default function Cobrancas() {
       }
       if (searchTerm && !t.cliente?.toLowerCase().includes(searchTerm.toLowerCase()) && !t.nosso_numero?.includes(searchTerm)) return false;
       return true;
-    });
-  }, [titulos, quickFilter, searchTerm, selectedMonth, isAnnual]);
+  };
+
+  const filtered = useMemo(() => titulos.filter((t) => passaFiltro(t, quickFilter)), [titulos, quickFilter, searchTerm, selectedMonth, isAnnual]);
 
   const sorted = useMemo(() => {
     const { key, direction } = sortConfig;
@@ -142,7 +142,6 @@ export default function Cobrancas() {
 
   const totalEmitido = filtered.reduce((s, t) => s + (t.valor_titulo || 0), 0);
   const totalPago = filtered.filter((t) => t.status === 'pago').reduce((s, t) => s + (t.valor_pago || 0), 0);
-  const totalAberto = filtered.filter((t) => t.status !== 'pago').reduce((s, t) => s + (t.valor_titulo || 0), 0);
 
   const today = new Date();
   const in7Days = new Date(today.getTime() + 7 * 24 * 60 * 60 * 1000);
@@ -174,19 +173,20 @@ export default function Cobrancas() {
 
 
 
-  const countVencendoSemana = titulos.filter((t) => {
-    if (t.status === 'pago') return false;
-    const d = diasAteVenc(t.data_vencimento);
-    return d !== null && d >= 0 && d <= 7;
-  }).length;
-
-  const countByStatus = {
-    todos: titulos.length,
-    pagos: titulos.filter((t) => effectiveStatus(t) === 'pago').length,
-    abertos: titulos.filter((t) => effectiveStatus(t) === 'em_aberto').length,
-    vencidos: titulos.filter((t) => effectiveStatus(t) === 'vencido').length,
-    semana: countVencendoSemana
-  };
+  // Cada opção do mosaico mostra exatamente o que a tabela exibe ao ser selecionada.
+  const opcoesMosaico = useMemo(() => {
+    const grupo = (filtro) => titulos.filter((t) => passaFiltro(t, filtro));
+    const somar = (lista, campo) => lista.reduce((s, t) => s + (t[campo] || 0), 0);
+    const todos = grupo('todos'), abertos = grupo('abertos'), semana = grupo('semana'), vencidos = grupo('vencidos'), pagos = grupo('pagos');
+    const emitido = somar(todos, 'valor_titulo'), recebido = somar(pagos, 'valor_pago');
+    return [
+      { key: 'todos', label: 'Todos', valor: emitido, sub: 'Total emitido', quantidade: todos.length },
+      { key: 'abertos', label: 'Em Aberto', valor: somar(abertos, 'valor_titulo'), sub: 'Aguardando pagamento', quantidade: abertos.length },
+      { key: 'semana', label: 'Vencendo esta semana', valor: somar(semana, 'valor_titulo'), sub: 'Próximos 7 dias', quantidade: semana.length },
+      { key: 'vencidos', label: 'Vencidos', valor: somar(vencidos, 'valor_titulo'), sub: isAnnual ? 'Em atraso no ano' : 'Em atraso, todos os meses', quantidade: vencidos.length },
+      { key: 'pagos', label: 'Pagos', valor: recebido, sub: `${emitido > 0 ? (recebido / emitido * 100).toFixed(1) : 0}% do emitido`, quantidade: pagos.length },
+    ];
+  }, [titulos, searchTerm, selectedMonth, isAnnual]);
 
   return (
     <div className="p-4 lg:px-6 lg:py-6 max-w-[1600px] mx-auto">
@@ -244,45 +244,7 @@ export default function Cobrancas() {
         </div>
           }
 
-      {/* Summary */}
-      <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 mb-6">
-        <GradientCard title="Total Emitido" value={formatCurrency(totalEmitido)} sub="Boletos gerados" icon={Receipt} gradient="blue" />
-        <GradientCard title="Recebido" value={formatCurrency(totalPago)} sub={`${totalEmitido > 0 ? (totalPago / totalEmitido * 100).toFixed(1) : 0}% do emitido`} icon={TrendingUp} gradient="green" />
-        <GradientCard title="Em Aberto" value={formatCurrency(totalAberto)} sub="Aguardando pagamento" icon={Clock} gradient="orange" />
-      </div>
-
-      {/* Quick filters + search */}
-      <div className="flex flex-wrap items-center gap-3 mb-6 bg-[hsl(var(--border))]">
-        <div className="flex rounded-lg border overflow-hidden">
-          {[
-              { key: 'todos', label: 'Todos' },
-              { key: 'abertos', label: 'Em Aberto' },
-              { key: 'semana', label: 'Vencendo esta semana', highlight: true },
-              { key: 'vencidos', label: 'Vencidos' },
-              { key: 'pagos', label: 'Pagos' }].
-              map((f) => {
-                const isActive = quickFilter === f.key;
-                const baseClass = isActive ?
-                f.highlight ? 'bg-red-600 text-white' : 'bg-primary text-primary-foreground' :
-                f.highlight ? 'bg-red-50 text-red-700 hover:bg-red-100' : 'bg-card text-muted-foreground hover:bg-muted';
-                return (
-                  <button
-                    key={f.key}
-                    onClick={() => setQuickFilter(f.key)}
-                    className={`text-xs font-semibold transition-colors flex items-center gap-1.5 opacity-65 py-1 px-5 my-2 rounded-md text-[hsl(var(--destructive))] ${baseClass}`}>
-                
-                {f.highlight && <AlertTriangle className="w-3 h-3" />}
-                {f.label}
-                <span className={`text-[10px] px-1.5 py-0.5 rounded-full ${isActive ? 'bg-white/20' : f.highlight ? 'bg-red-200' : 'bg-muted'}`}>{countByStatus[f.key]}</span>
-              </button>);
-
-              })}
-        </div>
-        <div className="relative flex-1 min-w-[200px] max-w-sm">
-          <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" />
-          <Input placeholder="Buscar cliente ou nº..." value={searchTerm} onChange={(e) => setSearchTerm(e.target.value)} className="pl-9 bg-[hsl(var(--background))]" />
-        </div>
-      </div>
+      <MosaicoCobrancas opcoes={opcoesMosaico} ativo={quickFilter} onSelecionar={setQuickFilter} busca={searchTerm} onBuscar={setSearchTerm} />
 
       {/* Table */}
       <div className="bg-card rounded-xl border overflow-hidden">
