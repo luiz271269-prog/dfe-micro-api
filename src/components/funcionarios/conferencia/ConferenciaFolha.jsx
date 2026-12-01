@@ -6,18 +6,20 @@ import { Select, SelectTrigger, SelectValue, SelectContent, SelectItem } from '@
 import ResumoAnualConferencia from './ResumoAnualConferencia';
 import ResumoConferencia from './ResumoConferencia';
 import ForaJanelaConferencia from './ForaJanelaConferencia';
-import FolhaConferenciaLinha from './FolhaConferenciaLinha';
 import OrfaosConferencia from './OrfaosConferencia';
+import ListaUnicaConferencia from './ListaUnicaConferencia';
+import RelatorioPixFuncionarios from '../RelatorioPixFuncionarios';
 
+// Conferência integrada: conferência da folha (todos os tipos) + rastreio PIX em uma só lista.
 export default function ConferenciaFolha({ competencia, onChangeCompetencia }) {
   const [empresa, setEmpresa] = useState('todos');
-  const [ano, setAno] = useState(new Date().getFullYear());
+  const [ano, setAno] = useState(Number(competencia?.slice(0, 4)) || new Date().getFullYear());
   const [soDivergentes, setSoDivergentes] = useState(false);
   const q = useQuery({
     queryKey: ['conferencia-folha', competencia, empresa],
     queryFn: async () => { const r = await conferirFolhaCompetencia({ competencia, empresa }); if (r.data?.error) throw new Error(r.data.error); return r.data; },
   });
-  const folhas = (q.data?.folhas || []).filter(f => !soDivergentes || f.anomalias > 0);
+  const folhas = q.data?.folhas || [];
   return <div className="space-y-4">
     <div className="flex flex-wrap items-center gap-2">
       <Select value={empresa} onValueChange={setEmpresa}><SelectTrigger className="w-44"><SelectValue /></SelectTrigger>
@@ -33,8 +35,16 @@ export default function ConferenciaFolha({ competencia, onChangeCompetencia }) {
       <ResumoConferencia data={q.data} />
       <ForaJanelaConferencia itens={q.data.fora_janela} janela={q.data.janela} competencia={competencia} />
       <OrfaosConferencia orfaos={q.data.orfaos} />
-      {folhas.length ? folhas.map(f => <FolhaConferenciaLinha key={f.id} f={f} competencia={competencia} onSaved={() => q.refetch()} />)
-        : <p className="py-6 text-center text-sm text-muted-foreground">{soDivergentes ? 'Nenhuma folha com divergência nesta competência.' : 'Nenhuma folha nesta competência.'}</p>}
     </>}
+    <RelatorioPixFuncionarios
+      competencia={competencia}
+      onChangeCompetencia={onChangeCompetencia}
+      ano={ano}
+      onAno={setAno}
+      listaExterna={({ funcionarios, filtro, abrirBaixa }) => q.data && (
+        <ListaUnicaConferencia folhas={folhas} competencia={competencia} funcionarios={funcionarios} filtro={filtro}
+          soDivergentes={soDivergentes} abrirBaixa={abrirBaixa} onSaved={() => q.refetch()} />
+      )}
+    />
   </div>;
 }

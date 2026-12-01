@@ -16,7 +16,6 @@ import { Select, SelectTrigger, SelectValue, SelectContent, SelectItem } from '@
 import PageHeader from '../components/shared/PageHeader';
 import BotaoImportar from '@/components/importar/BotaoImportar';
 import FeriasSection from '../components/funcionarios/FeriasSection';
-import RelatorioPixFuncionarios from '../components/funcionarios/RelatorioPixFuncionarios';
 import ControleFerias from '../components/funcionarios/ControleFerias';
 import BancoHorasTab from '../components/funcionarios/BancoHorasTab';
 import RescisoesTab from '../components/funcionarios/RescisoesTab';
@@ -195,7 +194,7 @@ function FuncModal({ func, folhas, onClose, onSaved, onDeleted }) {
 }
 
 export default function Funcionarios() {
-  const [activeTab, setActiveTab] = useState('rastreio');
+  const [activeTab, setActiveTab] = useState('conferencia');
   const [funcionarios, setFuncionarios] = useState([]);
   const [folhas, setFolhas] = useState([]);
   const [vinculosFolha, setVinculosFolha] = useState({}); // { folhaId: somaAlocada }
@@ -483,9 +482,8 @@ export default function Funcionarios() {
         tabs={[
           ['funcionarios', 'Funcionários', Users],
           ['folha', 'Folha de Pagamento', Wallet],
-          ['conferencia', 'Conferência da Folha', CheckCircle2],
+          ['conferencia', 'Conferência da Folha + PIX', ScanSearch],
           ['rescisoes', 'Rescisões', UserMinus],
-          ['rastreio', 'Rastreio PIX', ScanSearch],
         ]}
       />
 
@@ -679,8 +677,6 @@ export default function Funcionarios() {
       {/* ABA 5 — Rescisões */}
       {activeTab === 'rescisoes' && <RescisoesTab funcionarios={funcionarios} onChanged={loadData} />}
 
-      {/* ABA 6 — Rastreio PIX */}
-      {activeTab === 'rastreio' && <RelatorioPixFuncionarios />}
 
       {/* Modal detalhe funcionário */}
       <FuncModal func={selectedFunc} folhas={folhasConsolidadas} onClose={() => setSelectedFunc(null)} onSaved={func => { setSelectedFunc(func); loadData(); }} onDeleted={async () => { setSelectedFunc(null); await loadData(); }} />

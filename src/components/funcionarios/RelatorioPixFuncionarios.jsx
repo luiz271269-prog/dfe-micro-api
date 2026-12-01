@@ -12,17 +12,21 @@ import BaixasDialog from '@/components/baixas/BaixasDialog';
 const CORRETAS = ['correto', 'correto_fora_janela'];
 const ANO_ATUAL = new Date().getFullYear();
 
-export default function RelatorioPixFuncionarios() {
+export default function RelatorioPixFuncionarios({ competencia: compExterna, onChangeCompetencia, ano: anoExt, onAno, listaExterna } = {}) {
   const [dados, setDados] = useState(null);
   const [loading, setLoading] = useState(true);
   const [aplicando, setAplicando] = useState(false);
   const [ultimoResultado, setUltimoResultado] = useState(null);
   const [erro, setErro] = useState(null);
   const [modoPeriodo, setModoPeriodo] = useState('12');
-  const [ano, setAno] = useState(new Date().getFullYear());
+  const [anoInt, setAnoInt] = useState(new Date().getFullYear());
+  const ano = anoExt ?? anoInt;
+  const setAno = onAno || setAnoInt;
   const [baixa, setBaixa] = useState(null);
-  const [competenciaFiltro, setCompetenciaFiltro] = useState(null);
-  const [filtroClassificacao, setFiltroClassificacao] = useState('divergencias');
+  const [compInt, setCompInt] = useState(null);
+  const competenciaFiltro = compExterna ?? compInt;
+  const setCompetenciaFiltro = v => (onChangeCompetencia ? (v && onChangeCompetencia(v)) : setCompInt(v));
+  const [filtroClassificacao, setFiltroClassificacao] = useState(listaExterna ? 'todos' : 'divergencias');
   const janelaMeses = modoPeriodo === 'ano' ? `ano-${ano}` : 12;
   const paramsPeriodo = modoPeriodo === 'ano' ? { ano } : { meses: 12 };
 
@@ -240,6 +244,7 @@ export default function RelatorioPixFuncionarios() {
         <div className="flex items-center gap-1.5 flex-wrap text-xs">
           <span className="font-semibold text-muted-foreground mr-1">Filtrar competências por diagnóstico:</span>
           {[
+            ...(listaExterna ? [['todos', 'Todas']] : []),
             ['divergencias', 'Todas as divergências'],
             ['candidato_sem_vinculo', 'Com PIX candidato'],
             ['revisar', 'Revisar vínculo / tipo'],
@@ -263,8 +268,11 @@ export default function RelatorioPixFuncionarios() {
         )}
       </div>
 
+      {/* Lista única (modo integrado) */}
+      {listaExterna && listaExterna({ funcionarios: funcionariosFiltrados, filtro: filtroClassificacao, abrirBaixa: setBaixa })}
+
       {/* Detalhamento por funcionário e competência */}
-      {funcionariosFiltrados.map(f => (
+      {!listaExterna && funcionariosFiltrados.map(f => (
         <div key={f.funcionario} className="bg-card rounded-xl border overflow-hidden">
           <div className="px-4 py-3 bg-muted/30 border-b flex items-center justify-between gap-3 flex-wrap">
             <div className="flex items-center gap-2">
@@ -315,7 +323,7 @@ export default function RelatorioPixFuncionarios() {
         </div>
       )}
 
-      {funcionariosFiltrados.length === 0 && (
+      {!listaExterna && funcionariosFiltrados.length === 0 && (
         <div className="text-center py-16 text-muted-foreground border rounded-xl bg-card">
           <Search className="w-10 h-10 mx-auto mb-3 opacity-30" />
           <p>Nenhuma divergência encontrada para os filtros selecionados</p>
