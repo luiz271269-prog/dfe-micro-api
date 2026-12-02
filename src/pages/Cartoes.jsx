@@ -59,6 +59,9 @@ function mesVencimento(f) {
 // Pagamento da fatura do mês anterior (crédito no cartão) — não é despesa real, não deve entrar em totais
 function isPagamentoFatura(l) {
   const desc = `${l.estabelecimento || ''} ${l.observacao || ''}`.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+  if (l.tipo_linha === 'pagamento') return true;
+  // Valor negativo com texto de pagamento (ex.: "PAGAMENTO-BOLETO BANCARIO") é quitação da fatura, não compra.
+  if ((l.valor || 0) < 0 && /pagamento|pagto|pgto|debito automatico|deb\.? ?automatico/.test(desc)) return true;
   return /pagamento.*fatura|pgto.*fatura|pagto.*fatura|credito.*pagamento/.test(desc);
 }
 
