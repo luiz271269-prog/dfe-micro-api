@@ -24,7 +24,7 @@ export function descobrirFixas(lancamentos, regras = []) {
       anterior = indice;
       if (atual.length >= melhor.length) melhor = atual.slice(-5);
     }
-    if (melhor.length < 2) continue;
+    if (melhor.length < 3) continue;
     const valores = melhor.map(l => Math.abs(l.valor)), media = valores.reduce((a, b) => a + b, 0) / valores.length;
     const desvio = Math.max(...valores.map(v => Math.abs(v - media) / media * 100));
     if (desvio > 20) continue;
