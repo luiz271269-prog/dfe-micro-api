@@ -5,7 +5,7 @@ import { CONTAS_PLANO, NATUREZAS_PLANO } from '@/lib/planoContasPadrao';
 
 export default function useCadastroClassificacaoAdmin() {
   const queryClient = useQueryClient();
-  const cadastro = useQuery({ queryKey: ['cadastro-classificacao'], queryFn: () => base44.entities.CadastroClassificacao.list('ordem', 200) });
+  const cadastro = useQuery({ queryKey: ['cadastro-classificacao'], queryFn: () => base44.entities.CadastroClassificacao.list('ordem', 200), staleTime: 60_000 });
   const usuario = useQuery({ queryKey: ['usuario-atual'], queryFn: () => base44.auth.me(), staleTime: 300000 });
 
   async function salvar(dados, id) {

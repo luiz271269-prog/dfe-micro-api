@@ -13,6 +13,7 @@ export default function AuditoriaRecebiveis() {
   const verificacao = useQuery({
     queryKey: ['auditoria-recebiveis-ultima'],
     queryFn: async () => (await base44.entities.VerificacaoRecebiveis.list({ limit: 1, sort: '-concluida_em' })).items[0] || null,
+    staleTime: 60_000,
   });
   const ultima = verificacao.data;
   return <section aria-labelledby="auditoria-recebiveis-titulo" className="my-4 w-full overflow-hidden rounded-xl border bg-card text-card-foreground motion-safe:animate-in motion-safe:fade-in motion-safe:slide-in-from-bottom-2 motion-safe:duration-500">
