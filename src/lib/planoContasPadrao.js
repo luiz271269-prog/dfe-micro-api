@@ -28,9 +28,10 @@ export const CONTAS_PLANO = [
   conta('equipamentos', '6.01 Equipamentos', 6.01, 'obras'), conta('moveis', '6.02 Móveis', 6.02, 'obras'),
   conta('infraestrutura', '6.03 Infraestrutura', 6.03, 'obras'), conta('obras_reforma', '6.04 Obras / Reformas', 6.04, 'obras'),
   conta('financeiro', '7.00 Despesas financeiras', 7, 'financeiro'), conta('tarifas', '7.01 Tarifas', 7.01, 'financeiro'),
-  conta('juros', '7.02 Juros', 7.02, 'financeiro'), conta('rendimentos', '7.03 Rendimentos', 7.03, 'financeiro'), conta('emprestimos', '7.04 Empréstimos', 7.04, 'financeiro'),
+  conta('juros', '7.02 Juros', 7.02, 'financeiro'), conta('rendimentos', '7.03 Rendimentos', 7.03, 'financeiro'), conta('emprestimos', '7.04 Empréstimos', 7.04, 'financeiro'), conta('iof', '7.05 IOF', 7.05, 'financeiro'),
   conta('transferencia', '8.01 Transferências internas', 8.01, ''), conta('interno', '8.01 Movimentações internas', 8.011, ''),
   conta('aplicacoes', '8.02 Aplicações', 8.02, ''), conta('resgates', '8.03 Resgates', 8.03, ''), conta('saque', '8.04 Retiradas pessoais', 8.04, 'pro_labore', ['pro_labore']),
+  conta('acerto_intercompany', '8.06 Acerto entre empresas', 8.06, ''), conta('pagamento_fatura_cartao', '8.07 Pagamento de fatura de cartão', 8.07, ''),
 ];
 
 export const GRUPOS_PLANO = [
