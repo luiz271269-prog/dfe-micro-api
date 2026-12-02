@@ -1,6 +1,7 @@
 import { Filter, X } from 'lucide-react';
 import { Input } from '@/components/ui/input';
 import { Select, SelectTrigger, SelectValue, SelectContent, SelectItem } from '@/components/ui/select';
+import { LINHAS_FILTRO_DRE_CARTAO } from '@/lib/linhasDRECartao';
 
 export const FILTROS_VAZIOS = {
   bandeira: 'todas',
@@ -11,9 +12,9 @@ export const FILTROS_VAZIOS = {
   valorAte: '',
 };
 
-export default function FiltrosCartoes({ filtros, onChange, cartoes, filtradas, total }) {
+export default function FiltrosCartoes({ filtros, onChange, cartoes, filtradas, total, dre = 'todas', onDre }) {
   const bandeiras = [...new Set((cartoes || []).map((c) => c.bandeira).filter(Boolean))].sort();
-  const ativo = Object.keys(FILTROS_VAZIOS).some((k) => filtros[k] !== FILTROS_VAZIOS[k]);
+  const ativo = dre !== 'todas' || Object.keys(FILTROS_VAZIOS).some((k) => filtros[k] !== FILTROS_VAZIOS[k]);
   const set = (campo, valor) => onChange({ ...filtros, [campo]: valor });
 
   return (
@@ -59,6 +60,16 @@ export default function FiltrosCartoes({ filtros, onChange, cartoes, filtradas, 
         </SelectContent>
       </Select>
 
+      {onDre &&
+        <Select value={dre} onValueChange={onDre}>
+          <SelectTrigger className="h-8 w-[210px] text-xs"><SelectValue /></SelectTrigger>
+          <SelectContent>
+            <SelectItem value="todas">Todas as linhas da DRE</SelectItem>
+            {LINHAS_FILTRO_DRE_CARTAO.map((l) => <SelectItem key={l.key} value={l.key}>{l.label}</SelectItem>)}
+          </SelectContent>
+        </Select>
+      }
+
       <div className="flex items-center gap-1">
         <Input
           type="number"
@@ -82,7 +93,7 @@ export default function FiltrosCartoes({ filtros, onChange, cartoes, filtradas, 
       {ativo &&
         <button
           type="button"
-          onClick={() => onChange(FILTROS_VAZIOS)}
+          onClick={() => { onChange(FILTROS_VAZIOS); onDre?.('todas'); }}
           className="h-8 px-2 inline-flex items-center gap-1 text-xs font-semibold text-muted-foreground hover:text-foreground rounded-md hover:bg-muted transition-colors">
           <X className="w-3.5 h-3.5" /> Limpar
         </button>

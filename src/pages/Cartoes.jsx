@@ -33,6 +33,7 @@ import { arquivoDoLote } from '@/lib/papelImportacao';
 import RevisaoObrasFaturas from '@/components/contas-pagar/RevisaoObrasFaturas';
 import CartoesTotaisDialog from '@/components/cartoes/CartoesTotaisDialog';
 import FiltrosCartoes, { FILTROS_VAZIOS } from '@/components/cartoes/FiltrosCartoes';
+import ComposicaoDRECartoes from '@/components/cartoes/ComposicaoDRECartoes';
 
 import BaixaManualButton from '@/components/shared/BaixaManualButton';
 import BaixasSelecao from '@/components/baixas/BaixasSelecao';
@@ -119,6 +120,7 @@ export default function Cartoes() {
   const resumoFaturas = useResumoFaturas(selectedMonth, isAnnual);
   const [detalheTotal, setDetalheTotal] = useState(null);
   const [filtros, setFiltros] = useState(FILTROS_VAZIOS);
+  const [filtroDRE, setFiltroDRE] = useState('todas');
   const [aba, setAba] = useState('faturas');
   const [expandedCard, setExpandedCard] = useState(null);
   const [expandedFatura, setExpandedFatura] = useState(null);
@@ -245,6 +247,12 @@ export default function Cartoes() {
     return tiles.sort((a, b) => a.dia - b.dia || (a.cartao.nome || '').localeCompare(b.cartao.nome || ''));
   }, [cartoesAgrupados, filteredFaturas, filtrosAtivos]);
 
+  // Composição: somente lançamentos das faturas que passaram pelos filtros.
+  const lancamentosFiltrados = useMemo(() => {
+    const ids = new Set(filteredFaturas.map((f) => f.id));
+    return lancamentos.filter((l) => l.fatura_id && ids.has(l.fatura_id));
+  }, [lancamentos, filteredFaturas]);
+
   function getCardFaturas(cardIdOrIds) {
     const ids = Array.isArray(cardIdOrIds) ? cardIdOrIds : [cardIdOrIds];
     return filteredFaturas.filter((f) => ids.includes(f.conta_cartao_id)).sort((a, b) => new Date(b.data_vencimento) - new Date(a.data_vencimento));
@@ -329,7 +337,7 @@ export default function Cartoes() {
 
       {detalheTotal && <CartoesTotaisDialog key={`${detalheTotal}-${selectedMonth}-${isAnnual}`} modo={detalheTotal} mes={selectedMonth} anual={isAnnual} fechar={() => setDetalheTotal(null)}/>}
 
-      <FiltrosCartoes filtros={filtros} onChange={setFiltros} cartoes={cartoes} filtradas={filteredFaturas.length} total={faturasDoMes.length} />
+      <FiltrosCartoes filtros={filtros} onChange={setFiltros} cartoes={cartoes} filtradas={filteredFaturas.length} total={faturasDoMes.length} dre={filtroDRE} onDre={setFiltroDRE} />
 
       {/* Calendário de Vencimentos — cada tópico com o círculo do dia no topo e o card do cartão logo abaixo */}
       <div className="bg-card rounded-xl border p-5 mb-6">
@@ -372,13 +380,16 @@ export default function Cartoes() {
       {/* Conciliação */}
       {filteredFaturas.length > 0 &&
       <ConciliacaoCartoes
-        lancamentos={lancamentos.filter((l) =>
-        l.fatura_id && filteredFaturas.some((f) => f.id === l.fatura_id)
-        )}
+        lancamentos={lancamentosFiltrados}
         selectedMonth={selectedMonth}
         isAnnual={isAnnual}
         totalFaturas={totalMes} />
 
+      }
+
+      {filteredFaturas.length > 0 &&
+      <ComposicaoDRECartoes mes={selectedMonth} isAnnual={isAnnual} lancamentos={lancamentosFiltrados}
+        filtroDRE={filtroDRE} onFiltroDRE={setFiltroDRE} onReload={() => loadData(true)} />
       }
 
       {/* Painel expandido — largura total na quebra abaixo */}
