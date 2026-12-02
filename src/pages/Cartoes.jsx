@@ -170,6 +170,11 @@ export default function Cartoes() {
     };
   }, []);
 
+  // Atualiza a classificação na tela sem recarregar tudo do servidor a cada clique.
+  function patchLancamento(id, patch) {
+    setLancamentos((prev) => prev.map((l) => l.id === id ? { ...l, ...patch } : l));
+  }
+
   async function handleFaturaSubmit(e) {
     e.preventDefault();
     await base44.entities.FaturaCartao.create({
@@ -389,7 +394,7 @@ export default function Cartoes() {
 
       {filteredFaturas.length > 0 &&
       <ComposicaoDRECartoes mes={selectedMonth} isAnnual={isAnnual} lancamentos={lancamentosFiltrados}
-        filtroDRE={filtroDRE} onFiltroDRE={setFiltroDRE} onReload={() => loadData(true)} />
+        filtroDRE={filtroDRE} onFiltroDRE={setFiltroDRE} onReload={() => loadData(true)} onPatch={patchLancamento} />
       }
 
       {/* Painel expandido — largura total na quebra abaixo */}
@@ -494,7 +499,7 @@ export default function Cartoes() {
                               <CategoriaBreakdown lancamentos={validos} />
 
                               <div className="mt-4">
-                                <LancamentosEditableTable lancamentos={despesasParaTabela} onReload={()=>loadData(true)} />
+                                <LancamentosEditableTable lancamentos={despesasParaTabela} onReload={()=>loadData(true)} onPatch={patchLancamento} />
                               </div>
 
                               {pagamentos.length > 0 &&

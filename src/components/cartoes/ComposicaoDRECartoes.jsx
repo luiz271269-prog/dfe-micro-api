@@ -5,7 +5,7 @@ import ComposicaoDREPanel from '@/components/cartoes/ComposicaoDREPanel';
 import LancamentosEditableTable from '@/components/cartoes/LancamentosEditableTable';
 import { linhaDRECartao, LINHAS_DRE_CARTAO } from '@/lib/linhasDRECartao';
 
-export default function ComposicaoDRECartoes({ mes, isAnnual, lancamentos, filtroDRE, onFiltroDRE, onReload }) {
+export default function ComposicaoDRECartoes({ mes, isAnnual, lancamentos, filtroDRE, onFiltroDRE, onReload, onPatch }) {
   const lista = useMemo(
     () => filtroDRE === 'todas' ? lancamentos : lancamentos.filter((l) => linhaDRECartao(l) === filtroDRE),
     [lancamentos, filtroDRE]
@@ -35,7 +35,7 @@ export default function ComposicaoDRECartoes({ mes, isAnnual, lancamentos, filtr
           ? <p className="py-8 text-center text-sm text-muted-foreground">Na visão anual, selecione uma linha ao lado para listar os lançamentos.</p>
           : lista.length === 0
             ? <p className="py-8 text-center text-sm text-muted-foreground">Nenhum lançamento de cartão nesta seleção.</p>
-            : <LancamentosEditableTable lancamentos={lista} onReload={onReload} />}
+            : <LancamentosEditableTable lancamentos={lista} onReload={onReload} onPatch={onPatch} />}
       </div>
     </div>
   );

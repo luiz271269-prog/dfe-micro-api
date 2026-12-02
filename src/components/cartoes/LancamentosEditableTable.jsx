@@ -14,7 +14,7 @@ import OrigemCartaoSelector from '@/components/cartoes/OrigemCartaoSelector';
 import BaixasSelecao from '@/components/baixas/BaixasSelecao';
 import BaixaAcaoRegistro from '@/components/baixas/BaixaAcaoRegistro';
 
-export default function LancamentosEditableTable({ lancamentos, onReload }) {
+export default function LancamentosEditableTable({ lancamentos, onReload, onPatch }) {
   const queryClient = useQueryClient();
   const vinculos = useVinculosLancamentos(lancamentos);
   const { opcoes: allCategorias } = useCadastroClassificacao('categoria');
@@ -127,19 +127,19 @@ export default function LancamentosEditableTable({ lancamentos, onReload }) {
                         .then(({ aplicados }) => { if (aplicados > 0 && onReload) onReload(); })
                         .catch(() => {});
                     }
-                    onReload?.();
+                    onPatch?.(id, { [field]: v });
                   }} />
                 </td>
                 <td className="py-1.5 pr-2">
                   <OrigemCartaoSelector record={l} onSaved={(id, classificacao) => {
                     setLocalRows(prev => prev.map(row => row.id === id ? { ...row, ...classificacao } : row));
-                    onReload?.();
+                    onPatch?.(id, classificacao);
                   }} />
                 </td>
                 <td className="py-1.5 pr-2">
                   <SeletorClassificacao eixo="tipo" entityName="LancamentoCartao" record={l} field="tipo_compra" onChange={(id, field, v) => {
                     setLocalRows(prev => prev.map(r => r.id === id ? { ...r, [field]: v } : r));
-                    onReload?.();
+                    onPatch?.(id, { [field]: v });
                   }} />
                 </td>
                 <td className={`py-1.5 text-right font-medium tabular-nums ${l.valor < 0 ? 'text-green-600' : ''}`}>
