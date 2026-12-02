@@ -229,8 +229,9 @@ export default function ConciliacaoMensal() {
     if (!mesSelecionado || refreshKey === 0) return;
     // Deletar conciliação existente e reprocessar
     base44.entities.ConciliacaoItem.filter({ mes_referencia: mesSelecionado }).then(async (items) => {
-      if (items.length > 0) {
-        await Promise.all(items.map(i => base44.entities.ConciliacaoItem.delete(i.id)));
+      const ids = items.map(i => i.id);
+      for (let i = 0; i < ids.length; i += 500) {
+        await base44.entities.ConciliacaoItem.deleteMany({ id: { $in: ids.slice(i, i + 500) } });
       }
       setItens([]);
     });

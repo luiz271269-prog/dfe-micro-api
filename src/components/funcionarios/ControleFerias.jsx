@@ -24,10 +24,12 @@ export default function ControleFerias({ funcionarios }) {
     const hoje = new Date().toISOString().slice(0, 10);
     const expiradas = list.filter((f) => f.data_fim_gozo && f.data_fim_gozo < hoje && (f.status === 'em_gozo' || f.status === 'planejada'));
     if (expiradas.length > 0) {
-      await Promise.all(expiradas.map((f) => base44.entities.FeriasFuncionario.update(f.id, { status: 'concluida' })));
+      await base44.entities.FeriasFuncionario.bulkUpdate(expiradas.map((f) => ({ id: f.id, status: 'concluida' })));
       expiradas.forEach((f) => { f.status = 'concluida'; });
       const emFerias = funcionarios.filter((fn) => fn.status === 'ferias' && expiradas.some((e) => e.funcionario_nome === fn.nome));
-      await Promise.all(emFerias.map((fn) => base44.entities.Funcionario.update(fn.id, { status: 'ativo' })));
+      for (let i = 0; i < emFerias.length; i += 500) {
+        await base44.entities.Funcionario.bulkUpdate(emFerias.slice(i, i + 500).map((fn) => ({ id: fn.id, status: 'ativo' })));
+      }
     }
     setFerias(list);
     setLoading(false);
