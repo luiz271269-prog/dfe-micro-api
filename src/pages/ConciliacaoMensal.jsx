@@ -286,8 +286,7 @@ export default function ConciliacaoMensal() {
       if (reprocessar && itens.length > 0) {
         await Promise.all(itens.map(i => base44.entities.ConciliacaoItem.delete(i.id)));
       }
-      const lancamentos = await base44.entities.LancamentoBancario.filter({ mes_referencia: mesSelecionado });
-      const entradas = lancamentos.filter(l => l.valor > 0);
+      const entradas = await base44.entities.LancamentoBancario.filter({ mes_referencia: mesSelecionado, valor: { $gt: 0 } });
       const resultado = conciliarMes(entradas, nfsMes);
 
       // Salvar com deduplicação

@@ -201,9 +201,7 @@ const SEED_LANCAMENTOS = [
 
 export async function seedSicoobFatura() {
   // Check if fatura already exists for this card/month
-  const existing = await base44.entities.FaturaCartao.filter({ conta_cartao_id: SICOOB_LC_ID });
-  const alreadyExists = existing.some(f => f.mes_referencia === '2026-03');
-  if (alreadyExists) return;
+  if (await base44.entities.FaturaCartao.count({ conta_cartao_id: SICOOB_LC_ID, mes_referencia: '2026-03' }) > 0) return;
 
   const fatura = await base44.entities.FaturaCartao.create({
     conta_cartao_id: SICOOB_LC_ID,
@@ -225,8 +223,7 @@ export async function runSeedIfNeeded() {
 
   try {
     // Use ContaCartao as the seed flag — if it has data, seed already ran
-    const existing = await base44.entities.ContaCartao.list();
-    if (existing.length > 0) {
+    if (await base44.entities.ContaCartao.count() > 0) {
       // Run incremental seeds separately
       await Promise.all([
         seedSicoobFatura(),
@@ -242,9 +239,10 @@ export async function runSeedIfNeeded() {
 
   // 1. Seed ContaCartao
   await base44.entities.ContaCartao.bulkCreate(SEED_CARTOES);
-  const cartoes = await base44.entities.ContaCartao.list();
-  const sicrediNT = cartoes.find(c => c.nome === 'Sicredi — NeuralTec');
-  const magalu = cartoes.find(c => c.nome === 'Magalu / LuizaCred');
+  const [[sicrediNT], [magalu]] = await Promise.all([
+    base44.entities.ContaCartao.filter({ nome: 'Sicredi — NeuralTec' }, undefined, 1),
+    base44.entities.ContaCartao.filter({ nome: 'Magalu / LuizaCred' }, undefined, 1),
+  ]);
 
   // 2. Seed FaturaCartao (depends on ContaCartao IDs)
   const faturas = [
@@ -279,14 +277,12 @@ export async function runSeedIfNeeded() {
 }
 
 async function seedTitulosIfNeeded() {
-  const existing = await base44.entities.TituloCobranca.list();
-  if (existing.length > 0) return;
+  if (await base44.entities.TituloCobranca.count() > 0) return;
   await base44.entities.TituloCobranca.bulkCreate(SEED_TITULOS);
 }
 
 async function seedComprasIfNeeded() {
-  const existing = await base44.entities.ItemCompra.list();
-  if (existing.length > 0) return;
+  if (await base44.entities.ItemCompra.count() > 0) return;
   await base44.entities.ItemCompra.bulkCreate(SEED_COMPRAS);
 }
 

@@ -9,9 +9,9 @@ export default function DASAlertBar({ mesReferencia }) {
   useEffect(() => {
     async function verificar() {
       try {
-        const tributos = await base44.entities.Tributo.filter({ tipo: 'DAS' });
         const mesAlvo = mesReferencia || new Date().toISOString().slice(0, 7);
-        const tributoMes = tributos.find(t => (t.competencia || '').startsWith(mesAlvo));
+        const prefixo = mesAlvo.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+        const [tributoMes] = await base44.entities.Tributo.filter({ tipo: 'DAS', competencia: { $regex: `^${prefixo}` } }, undefined, 1);
         if (tributoMes && (tributoMes.valor_pago || tributoMes.valor_original) > 30000) {
           setAlerta({
             competencia: tributoMes.competencia,

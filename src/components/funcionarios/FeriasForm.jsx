@@ -104,8 +104,11 @@ export default function FeriasForm({ open, onClose, funcionarios, ferias, onSave
     }
     await base44.entities.FeriasFuncionario.update(created.id, { folha_pagamento_id: folhaId });
     // Baixa a previsão lançada pelo simulador no fluxo de caixa (evita dupla contagem)
-    const previsoes = await base44.entities.FluxoCaixa.filter({ categoria: 'folha_pagamento', status: 'previsto' });
-    const prev = previsoes.find((p) => (p.descricao || '').startsWith('Férias') && p.descricao.includes(func.nome));
+    const nomeLiteral = func.nome.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    const [prev] = await base44.entities.FluxoCaixa.filter({
+      categoria: 'folha_pagamento', status: 'previsto',
+      $and: [{ descricao: { $regex: '^Férias' } }, { descricao: { $regex: nomeLiteral } }],
+    }, undefined, 1);
     if (prev) await base44.entities.FluxoCaixa.update(prev.id, { status: 'confirmado', origem_id: folhaId, origem_tipo: 'folha' });
     setSaving(false);
     setForm({ funcionario_nome: '', data_inicio_gozo: '', dias_gozo: '30', dias_abono: '0', pagamento_adiantado: false, data_pagamento: '', valor_pago: '', status: 'planejada', observacoes: '' });
