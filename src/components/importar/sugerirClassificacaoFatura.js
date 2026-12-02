@@ -23,7 +23,7 @@ export default async function sugerirClassificacaoFatura(records) {
     const regra = d._categoriaPorHistorico;
     const base = { ...d,
       classificacao_origem: regra ? 'regra' : 'extracao', classificacao_confianca: regra ? 80 : 50,
-      classificacao_motivo: regra ? 'Categoria aprendida de uma correção anterior' : 'Sugestão da leitura do arquivo, sem confirmação' };
+      classificacao_motivo: regra ? 'Classificação aprendida na tela de Cartões para este estabelecimento' : 'Sugestão da leitura do arquivo, sem confirmação' };
     if (s?.status === 'conflito') { conflitos++; base._revisar = 'Histórico com classificações diferentes'; }
     return { ...r, data: base };
   });

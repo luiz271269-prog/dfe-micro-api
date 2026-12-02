@@ -3,6 +3,7 @@ import { base44 } from '@/api/base44Client';
 import { ArrowUp, ArrowDown, ChevronsUpDown, Plus } from 'lucide-react';
 import { formatCurrency, formatDate } from '../../lib/formatters';
 import { aprenderEAplicarRegra } from '../../lib/autoCategorizacao';
+import { aprenderClassificacaoCartao } from '@/lib/aprenderClassificacaoCartao';
 import ComprovantePicker from '../shared/ComprovantePicker';
 import SeletorClassificacao from '../shared/SeletorClassificacao';
 import { slugify } from '../../lib/classificacaoUnificada';
@@ -133,12 +134,14 @@ export default function LancamentosEditableTable({ lancamentos, onReload, onPatc
                 <td className="py-1.5 pr-2">
                   <OrigemCartaoSelector record={l} onSaved={(id, classificacao) => {
                     setLocalRows(prev => prev.map(row => row.id === id ? { ...row, ...classificacao } : row));
+                    aprenderClassificacaoCartao(l, classificacao).catch(() => {});
                     onPatch?.(id, classificacao);
                   }} />
                 </td>
                 <td className="py-1.5 pr-2">
                   <SeletorClassificacao eixo="tipo" entityName="LancamentoCartao" record={l} field="tipo_compra" onChange={(id, field, v) => {
                     setLocalRows(prev => prev.map(r => r.id === id ? { ...r, [field]: v } : r));
+                    aprenderClassificacaoCartao(l, { [field]: v }).catch(() => {});
                     onPatch?.(id, { [field]: v });
                   }} />
                 </td>

@@ -8,6 +8,8 @@ import { extrairTermoChave } from '@/lib/autoCategorizacao';
 // escopo: 'extrato' (LancamentoBancario) ou 'cartao' (LancamentoCartao)
 // records: array de { data: {...} } (formato da tela de importação) ou objetos crus.
 // Retorna { records, aplicados, totalComCategoria }.
+const CAMPOS_REGRA = ['categoria', 'origem_compra', 'tipo_compra', 'natureza'];
+
 export async function aplicarRegrasHistorico({ escopo, records }) {
   if (!records?.length) return { records, aplicados: 0, totalComCategoria: 0 };
 
@@ -15,7 +17,7 @@ export async function aplicarRegrasHistorico({ escopo, records }) {
   const regras = await base44.entities.RegraCategorizacao.filter({ escopo }).catch(() => []);
   const mapa = new Map();
   for (const r of regras) {
-    if (r.termo_chave) mapa.set(r.termo_chave, r.categoria);
+    if (r.termo_chave) mapa.set(r.termo_chave, r);
   }
   if (mapa.size === 0) return { records, aplicados: 0, totalComCategoria: 0 };
 
@@ -30,11 +32,13 @@ export async function aplicarRegrasHistorico({ escopo, records }) {
     if (jaTem) totalComCategoria++;
 
     const termo = extrairTermoChave(desc);
-    const categoria = termo ? mapa.get(termo) : null;
+    const regra = termo ? mapa.get(termo) : null;
+    // A regra leva a categoria e, quando já aprendidos, quem comprou, tipo de compra e natureza.
+    const patch = regra ? Object.fromEntries(CAMPOS_REGRA.filter(c => regra[c] && regra[c] !== data[c]).map(c => [c, regra[c]])) : {};
 
-    if (categoria && categoria !== data.categoria) {
+    if (Object.keys(patch).length) {
       aplicados++;
-      const novoData = { ...data, categoria, _categoriaPorHistorico: true };
+      const novoData = { ...data, ...patch, _categoriaPorHistorico: true };
       return rec?.data ? { ...rec, data: novoData } : novoData;
     }
     return rec;
