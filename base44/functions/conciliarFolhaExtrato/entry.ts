@@ -1,4 +1,4 @@
-import { createClientFromRequest } from 'npm:@base44/sdk@0.8.34';
+import { createClientFromRequest } from 'npm:@base44/sdk@0.8.54';
 import { protegerClienteImportacao } from '../../shared/importacaoProtecao.ts';
 import { nomeFolhaCompativel } from '../../shared/folhaIdentidade.ts';
 import { periodoPagamentoFolha } from '../../shared/folhaCalendario.ts';
