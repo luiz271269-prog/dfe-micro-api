@@ -30,6 +30,10 @@ import ExtratoValidationCard from '../components/importar/ExtratoValidationCard'
 import FaturaIdentificacaoCard from '../components/importar/FaturaIdentificacaoCard';
 import { identidadeCartao, casarCartoes, cartaoCompativel } from '@/lib/cartaoIdentificacao';
 import { resumirFatura, ordenarLancamentos } from '@/lib/faturaComposicao';
+import TabelaRevisaoFatura from '@/components/importar/TabelaRevisaoFatura';
+import useOpcoesClassificacaoFatura from '@/components/importar/useOpcoesClassificacaoFatura';
+import sugerirClassificacaoFatura from '@/components/importar/sugerirClassificacaoFatura';
+import { pendenciasLinha } from '@/lib/classificacaoFaturaImportacao';
 
 import { aplicarRegrasHistorico } from '../lib/aplicarRegrasHistorico';
 import { validateExtratoRecords } from '../lib/extratoValidation';
@@ -120,6 +124,7 @@ export default function ImportarDocumento() {
   const [memoriaRefresh, setMemoriaRefresh] = useState(0);
   const fileInputRef = useRef();
   const queryClient = useQueryClient();
+  const opcoesFatura = useOpcoesClassificacaoFatura();
 
   async function handleDedupManual() {
     if (dedupRunning) return;
@@ -160,6 +165,13 @@ export default function ImportarDocumento() {
     rs.map((r) => r.data.__type === 'FaturaCartao' ? { ...r, data: { ...r.data, conta_cartao_id: selectedCartaoId } } : r) :
     rs);
   }, [selectedCartaoId, selectedType]);
+
+  // Mudar o tipo de uma linha (despesa, crédito, pagamento) atualiza a composição conferida com o total impresso.
+  useEffect(() => {
+    if (selectedType !== 'fatura_cartao') return;
+    const fat = records.find((r) => r.data.__type === 'FaturaCartao')?.data;
+    if (fat) setFaturaAnalise((a) => a && { ...a, resumo: resumirFatura(records.filter((r) => r.data.__type === 'LancamentoCartao').map((r) => r.data), fat.valor_total) });
+  }, [records, selectedType]);
 
   async function loadCartoes() {
     const cartoes = await base44.entities.ContaCartao.filter({ is_ativo: true });
@@ -484,6 +496,14 @@ export default function ImportarDocumento() {
         } catch {/* histórico é auxiliar — nunca bloqueia */}
       }
 
+      // Fatura: sugere a classificação já conferida do estabelecimento; conflito fica pendente para decisão humana.
+      if (selectedType === 'fatura_cartao') {
+        const sug = await sugerirClassificacaoFatura(enriched);
+        enriched = sug.records;
+        if (sug.erro) showToast(`Histórico conferido indisponível (${sug.erro}). Classifique os lançamentos manualmente.`, 'error');
+        else if (sug.aplicados || sug.conflitos) showToast(`${sug.aplicados} lançamento(s) com classificação já conferida · ${sug.conflitos} com histórico em conflito para revisar.`, 'success');
+      }
+
       setRecords(enriched);
       setStep(3);
     } catch (err) {
@@ -517,6 +537,7 @@ export default function ImportarDocumento() {
       if(faturaAnalise&&!cartaoCompativel(faturaAnalise.casamento,cartaoFatura))return showToast('O cartão selecionado não é o cartão identificado no arquivo. Escolha o cartão correto.','error');
     }
     if(!records.some(r=>r.selected))return showToast('Selecione registros para salvar.','error');
+    if(pendentesFatura>0)return showToast(`${pendentesFatura} lançamento(s) ainda sem classificação completa. Preencha os campos marcados antes de salvar.`,'error');
     setSaving(true);
     try{
       const result=await salvarImportacao({tipo:selectedType,records,file,fileUri,fileHash,identificacao,empresa:empresaFonte,rawText,cartaoIdentificado:faturaAnalise?.identidade,onProgress:setSaveProgress});
@@ -541,6 +562,9 @@ export default function ImportarDocumento() {
 
   const selectedCount = records.filter((r) => r.selected).length;
   const dupeCount = records.filter((r) => r.status === 'duplicata').length;
+  // Despesas selecionadas da fatura que ainda impedem salvar (crédito e pagamento não exigem classificação).
+  const pendentesFatura = selectedType === 'fatura_cartao' && !releitura ?
+  records.filter((r) => r.selected && r.data.__type === 'LancamentoCartao' && pendenciasLinha(r.data, opcoesFatura).length).length : 0;
 
   // Ordem oficial das colunas da folha de pagamento (segue a planilha original)
   const FOLHA_COL_ORDER = [
@@ -791,10 +815,10 @@ export default function ImportarDocumento() {
               <Button variant="outline" size="sm" onClick={() => setRecords((r) => r.map((rec) => ({ ...rec, selected: rec.status === 'novo' })))}>
                 Selecionar novos
               </Button>
-              {!releitura && <Button onClick={confirmSave} disabled={saving || selectedCount === 0} className="gap-2">
+              {!releitura && <Button onClick={confirmSave} disabled={saving || selectedCount === 0 || pendentesFatura > 0} className="gap-2">
                 {saving ?
               <><div className="w-3 h-3 border-2 border-white/30 border-t-white rounded-full animate-spin" />{saveProgress}</> :
-              `Confirmar e Salvar (${selectedCount})`}
+              pendentesFatura > 0 ? `Classifique ${pendentesFatura} pendente(s) para salvar` : `Confirmar e Salvar (${selectedCount})`}
               </Button>}
             </div>
           </div>
@@ -810,6 +834,8 @@ export default function ImportarDocumento() {
         }
           {selectedType === 'relatorio_vendas_detalhado' ?
         <TabelaRevisaoVendasDetalhado records={records} setRecords={setRecords} /> :
+        selectedType === 'fatura_cartao' && !releitura ?
+        <TabelaRevisaoFatura records={records} setRecords={setRecords} opcoes={opcoesFatura} /> :
 
         <div className="bg-card rounded-xl border overflow-hidden">
               <div className="overflow-x-auto">

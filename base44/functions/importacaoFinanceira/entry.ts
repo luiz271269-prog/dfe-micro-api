@@ -4,6 +4,7 @@ import { persistirRegistro,persistirVendas } from '../../shared/importacaoPersis
 import { buscarRegistroImportacao,resumoImportacao } from '../../shared/importacaoConferencia.ts';
 import { confirmarPropostaImportacao } from '../../shared/importacaoConfirmacao.ts';
 import { validarProtecaoImportacao } from '../../shared/importacaoProtecao.ts';
+import { permitidosClassificacao,pendenciasClassificacaoCartao,sugerirClassificacaoCartao } from '../../shared/cartaoClassificacaoImportacao.ts';
 export default async function(req) {
   try {
     const base44=createClientFromRequest(req),user=await base44.auth.me();
@@ -12,6 +13,11 @@ export default async function(req) {
     if(b.acao==='contrato')return Response.json({matriz:MATRIZ_IMPORTACAO});
     if(user.role!=='admin')return Response.json({error:'Importações e confirmações restritas a administrador.'},{status:403});
     if(b.validate_only){if(b.verificar_protecao)return Response.json(await validarProtecaoImportacao());const m=contratoImportacao(b.tipo||'folha_pagamento');return Response.json({success:true,contrato:m,sanitizado:b.exemplo?sanitizarImportacao(m.entity,b.exemplo):null,informado:b.exemplo?informacaoPagamento(b.exemplo,m):null});}
+    // Sugestões da revisão de fatura: só classificações já conferidas e sem conflito no histórico.
+    if(b.acao==='sugerir_classificacao'){
+      if(!Array.isArray(b.estabelecimentos)||b.estabelecimentos.length>300||b.estabelecimentos.some(n=>typeof n!=='string'||!n||n.length>300))return Response.json({error:'Lista de estabelecimentos inválida.'},{status:400});
+      return Response.json({success:true,sugestoes:await sugerirClassificacaoCartao(db,[...new Set(b.estabelecimentos)],await permitidosClassificacao(db,user.role))});
+    }
     const arquivoValido=typeof b.file_uri==='string'&&!!b.file_uri&&b.file_uri.length<=1500&&typeof b.file_hash==='string'&&/^[a-f0-9]{64}$/.test(b.file_hash);
     // Guarda o original assim que é anexado, antes de qualquer extração, para importar ou reler depois.
     if(b.acao==='anexar'){
@@ -42,6 +48,12 @@ export default async function(req) {
       const limite = batch.batch_type === 'relatorio_vendas_detalhado' ? 60 : 30;
       if(!Array.isArray(b.registros)||!b.registros.length||b.registros.length>limite||JSON.stringify(b.registros).length>160000)throw new Error(`Envie entre 1 e ${limite} registros por etapa.`);
       if(!['NeuralTec','Liesch'].includes(b.empresa))throw new Error('Empresa da fonte inválida.');
+      if(batch.batch_type==='fatura_cartao'){
+        // Despesas de cartão só são gravadas com categoria, natureza, quem comprou e tipo de compra.
+        const permitidos=await permitidosClassificacao(db,user.role);
+        const incompletos=b.registros.filter(r=>r?.__type==='LancamentoCartao'&&pendenciasClassificacaoCartao(r,permitidos).length);
+        if(incompletos.length)throw new Error(`${incompletos.length} lançamento(s) sem classificação completa. Ex.: ${String(incompletos[0].estabelecimento||'sem nome').slice(0,80)} — falta ${pendenciasClassificacaoCartao(incompletos[0],permitidos).join(', ')}. Nada foi salvo nesta etapa.`);
+      }
       const items=batch.batch_type==='relatorio_vendas_detalhado'?await persistirVendas(base44,batch,b.registros,b):[];
       if(batch.batch_type!=='relatorio_vendas_detalhado')for(const r of b.registros)items.push(await persistirRegistro(base44,batch,r,b));
       return Response.json({success:true,saved:items.length,items});

@@ -36,6 +36,8 @@ import FiltrosCartoes, { FILTROS_VAZIOS } from '@/components/cartoes/FiltrosCart
 import BaixaManualButton from '@/components/shared/BaixaManualButton';
 import BaixasSelecao from '@/components/baixas/BaixasSelecao';
 import BaixaAcaoRegistro from '@/components/baixas/BaixaAcaoRegistro';
+import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs';
+import '@/components/cobrancas/abasCobrancas.css';
 
 const SEED_CARDS = [
 { nome: 'Acentra — Luiz Carlos', bandeira: 'Acentra', titular: 'Luiz Carlos', tipo: 'pessoal', dia_vencimento: 3, empresa_vinculada: 'pessoal', conta_bancaria_pagamento: 'conta pessoal LC', is_ativo: true },
@@ -116,6 +118,7 @@ export default function Cartoes() {
   const resumoFaturas = useResumoFaturas(selectedMonth, isAnnual);
   const [detalheTotal, setDetalheTotal] = useState(null);
   const [filtros, setFiltros] = useState(FILTROS_VAZIOS);
+  const [aba, setAba] = useState('faturas');
   const [expandedCard, setExpandedCard] = useState(null);
   const [expandedFatura, setExpandedFatura] = useState(null);
   const [showFaturaForm, setShowFaturaForm] = useState(false);
@@ -304,6 +307,14 @@ export default function Cartoes() {
         <Button onClick={() => setShowFaturaForm(true)} className="gap-2"><Plus className="w-4 h-4" /> Nova Fatura</Button>
       </PageHeader>
 
+      <Tabs value={aba} onValueChange={setAba} className="mb-5">
+        <TabsList className="abas-cobrancas" aria-label="Abas de cartões">
+          <TabsTrigger value="faturas" className="aba-cobrancas">Faturas</TabsTrigger>
+          <TabsTrigger value="revisao" className="aba-cobrancas">Revisão de classificação</TabsTrigger>
+        </TabsList>
+      </Tabs>
+
+      {aba === 'revisao' ? <RevisaoHistoricoCartoes mes={selectedMonth} anual={isAnnual} /> : <>
       <RevisaoObrasFaturas faturas={filteredFaturas} onSaved={() => loadData(true)} />
       {/* Resumo do mês */}
       <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 mb-5">
@@ -356,7 +367,6 @@ export default function Cartoes() {
       </div>
 
       <ConciliacaoComprasCartao mes={selectedMonth} anual={isAnnual} />
-      <RevisaoHistoricoCartoes mes={selectedMonth} anual={isAnnual} />
 
       {/* Conciliação */}
       {filteredFaturas.length > 0 &&
@@ -509,6 +519,7 @@ export default function Cartoes() {
           </div></BaixasSelecao>);
 
       })()}
+      </>}
 
       <FaturaImageViewer
         open={!!viewerFile}

@@ -3,6 +3,7 @@ import { normalizarEvidencia, norm } from './evidenciaFinanceira.ts';
 import { criarFolhaValidada } from './folhaRegras.ts';
 import { ajustarNaturezaImportacao } from './naturezaExtrato.ts';
 import { cartaoAceitaIdentificacao } from './cartaoIdentificacao.ts';
+import { metadadosClassificacaoCartao } from './cartaoClassificacaoImportacao.ts';
 const chaves={FolhaPagamento:['funcionario_nome','competencia','tipo','empresa'],DespesaOperacional:['data','descricao','valor','empresa'],ObraReforma:['data','responsavel','descricao','valor'],ItemCompra:['fornecedor','numero_nota','descricao_produto','empresa'],FaturaCartao:['conta_cartao_id','mes_referencia'],LancamentoCartao:['fatura_id','data_lancamento','estabelecimento','valor'],LancamentoBancario:['data','valor','descricao','conta_bancaria','detalhe'],RelatorioFaturamento:['mes','fonte']};
 export async function registrarOrigem(db,batch,r,tipo,documento,resultado,extra={}) {
   const m=contratoImportacao(batch.batch_type),info=informacaoPagamento(r,m);
@@ -32,7 +33,11 @@ export async function persistirRegistro(base44,batch,r,b) {
     const fats=await db.FaturaCartao.filter({conta_cartao_id:b.conta_cartao_id,mes_referencia:b.mes_referencia},{limit:2});
     if(fats.items.length!==1)throw new Error('Fatura ausente ou ambígua. Salve o cabeçalho primeiro.');
     p.fatura_id=fats.items[0].id;
-    if(!p.natureza)p.natureza='pessoal';
+    // Despesa nunca recebe natureza por padrão; crédito e pagamento não exigem classificação de compra.
+    if(!p.natureza){
+      if(p.tipo_linha==='despesa')throw new Error('Despesa de cartão sem natureza definida. Classifique antes de salvar.');
+      Object.assign(p,{natureza:'pessoal',classificacao_origem:'padrao',classificacao_motivo:'Natureza padrão: crédito ou pagamento não exige classificação de compra.'});
+    } else Object.assign(p,metadadosClassificacaoCartao(r));
   }
   if(tipo==='FaturaCartao'&&!p.conta_cartao_id)throw new Error('Selecione explicitamente o cartão da fatura.');
   if(tipo==='FaturaCartao'){
