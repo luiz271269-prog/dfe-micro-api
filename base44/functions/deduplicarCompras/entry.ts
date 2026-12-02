@@ -1,4 +1,5 @@
 import { createClientFromRequest } from 'npm:@base44/sdk@0.8.34';
+import { lerPaginasOrdemOriginal } from '../../shared/lerPaginasOrdemOriginal.ts';
 
 Deno.serve(async (req) => {
   try {
@@ -7,7 +8,8 @@ Deno.serve(async (req) => {
     if (!user) return Response.json({ error: 'Unauthorized' }, { status: 401 });
     if (user.role !== 'admin') return Response.json({ error: 'Forbidden' }, { status: 403 });
 
-    const all = await base44.asServiceRole.entities.ItemCompra.list();
+    const compras = base44.asServiceRole.entities.ItemCompra;
+    const all = await lerPaginasOrdemOriginal((limit, offset) => compras.list(undefined, limit, offset));
 
     // Group by (fornecedor + numero_nota + descricao_produto + valor_total)
     const groups = {};

@@ -1,5 +1,6 @@
 import { useState, useEffect, useMemo } from 'react';
 import { base44 } from '@/api/base44Client';
+import { lerCartoesEmOrdemOriginal } from '@/lib/lerPaginasRegistros';
 import { Plus, CreditCard, ChevronDown, ChevronUp, Calendar, PieChart, DollarSign, AlertCircle } from 'lucide-react';
 import { GradientCard } from '../components/shared/GradientCard';
 import MonthNavigator, { ALL_MONTHS } from '../components/shared/MonthNavigator';
@@ -130,10 +131,10 @@ export default function Cartoes() {
 
   async function loadData(silent = false) {
     if (!silent) setLoading(true);
-    let cards = await base44.entities.ContaCartao.list();
+    let cards = await lerCartoesEmOrdemOriginal(base44.entities.ContaCartao);
     if (cards.length === 0) {
       await base44.entities.ContaCartao.bulkCreate(SEED_CARDS);
-      cards = await base44.entities.ContaCartao.list();
+      cards = await lerCartoesEmOrdemOriginal(base44.entities.ContaCartao);
     }
     const [fats, lancs, batches] = await Promise.all([
     base44.entities.FaturaCartao.list('-data_vencimento', 200),

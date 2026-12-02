@@ -19,8 +19,8 @@ export default async function salvarImportacao({tipo,records,file,fileUri,fileHa
       const importadas=ids.length?await base44.entities.FaturaCartao.filter({import_batch_id:{$in:ids}},{limit:50}):{items:[]};
       const divergente=importadas.items.find(f=>f.conta_cartao_id&&f.conta_cartao_id!==fatura.conta_cartao_id);
       if(divergente){
-        const cartoes=await base44.entities.ContaCartao.list();
-        const nome=cartoes.find(c=>c.id===divergente.conta_cartao_id)?.nome||'outro cartão';
+        const [cartao]=await base44.entities.ContaCartao.filter({id:divergente.conta_cartao_id},undefined,1);
+        const nome=cartao?.nome||'outro cartão';
         throw new Error(`Este arquivo já foi importado como fatura do cartão ${nome}. O mesmo documento não pode ser importado para bandeiras diferentes.`);
       }
     }
@@ -29,8 +29,8 @@ export default async function salvarImportacao({tipo,records,file,fileUri,fileHa
       const mesmas=await base44.entities.FaturaCartao.filter({mes_referencia:fatura.mes_referencia},{limit:50});
       const conflito=(mesmas.items||[]).find(f=>f.conta_cartao_id&&f.conta_cartao_id!==fatura.conta_cartao_id&&Math.abs(Number(f.valor_total||0)-Number(fatura.valor_total))<0.01&&(!fatura.data_vencimento||!f.data_vencimento||String(f.data_vencimento).slice(0,10)===String(fatura.data_vencimento).slice(0,10)));
       if(conflito){
-        const cartoes=await base44.entities.ContaCartao.list();
-        const nome=cartoes.find(c=>c.id===conflito.conta_cartao_id)?.nome||'outro cartão';
+        const [cartao]=await base44.entities.ContaCartao.filter({id:conflito.conta_cartao_id},undefined,1);
+        const nome=cartao?.nome||'outro cartão';
         throw new Error(`Esta fatura (${fatura.mes_referencia}) já está lançada no cartão ${nome}. Confirme o cartão correto: a mesma fatura não pode existir em dois cartões.`);
       }
     }

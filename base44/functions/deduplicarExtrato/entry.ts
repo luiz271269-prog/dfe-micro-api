@@ -1,4 +1,5 @@
 import { createClientFromRequest } from 'npm:@base44/sdk@0.8.34';
+import { lerPaginasOrdemOriginal } from '../../shared/lerPaginasOrdemOriginal.ts';
 
 Deno.serve(async (req) => {
   try {
@@ -8,7 +9,8 @@ Deno.serve(async (req) => {
     if (user.role !== 'admin') return Response.json({ error: 'Forbidden' }, { status: 403 });
 
     // Fetch all LancamentoBancario records
-    const all = await base44.asServiceRole.entities.LancamentoBancario.list();
+    const extrato = base44.asServiceRole.entities.LancamentoBancario;
+    const all = await lerPaginasOrdemOriginal((limit, offset) => extrato.list(undefined, limit, offset));
 
     // Parcelas de financiamento usam contrato + mês + valor; os demais lançamentos
     // continuam usando data + valor + descrição para preservar movimentos distintos.

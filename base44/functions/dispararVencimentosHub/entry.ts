@@ -1,4 +1,5 @@
 import { createClientFromRequest } from 'npm:@base44/sdk@0.8.31';
+import { lerPaginasOrdemOriginal } from '../../shared/lerPaginasOrdemOriginal.ts';
 
 /**
  * dispararVencimentosHub — Satélite NeuralFin → Hub Nexus360
@@ -97,7 +98,10 @@ Deno.serve(async (req) => {
     // ── 2) Faturas de cartão a vencer ────────────────────────────────
     const faturas = await base44.asServiceRole.entities.FaturaCartao.filter({ status: 'aberta' });
     let cartoes = [];
-    if (faturas.length > 0) cartoes = await base44.asServiceRole.entities.ContaCartao.list();
+    if (faturas.length > 0) {
+      const contas = base44.asServiceRole.entities.ContaCartao;
+      cartoes = await lerPaginasOrdemOriginal((limit, offset) => contas.list(undefined, limit, offset, ['id', 'nome']));
+    }
     const cartaoNome = (id) => cartoes.find((c) => c.id === id)?.nome || 'Cartão';
     for (const f of faturas) {
       if (f.data_vencimento && f.data_vencimento >= hoje && f.data_vencimento <= limite) {

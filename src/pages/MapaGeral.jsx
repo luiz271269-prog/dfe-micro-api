@@ -1,5 +1,5 @@
 import { useState, useEffect } from 'react';
-import { base44 } from '@/api/base44Client';
+import carregarTotaisMapaGeral from '@/lib/carregarTotaisMapaGeral';
 import { 
   Landmark, FileText, Receipt, ShoppingCart, Hammer, CreditCard, 
   CheckCircle, AlertTriangle, XCircle, ChevronDown, ChevronUp,
@@ -55,8 +55,6 @@ function ModuleCard({ icon: Icon, title, status, summary, details, pendencias })
   );
 }
 
-function asArray(r) { return Array.isArray(r) ? r : []; }
-
 export default function MapaGeral() {
   const [counts, setCounts] = useState({});
   const [loading, setLoading] = useState(true);
@@ -65,64 +63,7 @@ export default function MapaGeral() {
   useEffect(() => {
     async function load() {
       try {
-      const [lancRaw, nfsRaw, titRaw, compRaw, obrasRaw, cartoesRaw, faturasRaw, tribRaw, funcRaw, folhasRaw, fluxoRaw] = await Promise.all([
-        base44.entities.LancamentoBancario.list(),
-        base44.entities.NotaFiscal.list(),
-        base44.entities.TituloCobranca.list(),
-        base44.entities.ItemCompra.list(),
-        base44.entities.ObraReforma.list(),
-        base44.entities.ContaCartao.list(),
-        base44.entities.FaturaCartao.list(),
-        base44.entities.Tributo.list(),
-        base44.entities.Funcionario.list(),
-        base44.entities.FolhaPagamento.list(),
-        base44.entities.FluxoCaixa.list(),
-      ]);
-      const lanc = asArray(lancRaw);
-      const nfs = asArray(nfsRaw);
-      const tit = asArray(titRaw);
-      const comp = asArray(compRaw);
-      const obras = asArray(obrasRaw);
-      const cartoes = asArray(cartoesRaw);
-      const faturas = asArray(faturasRaw);
-      const trib = asArray(tribRaw);
-      const func = asArray(funcRaw);
-      const folhas = asArray(folhasRaw);
-      const fluxo = asArray(fluxoRaw);
-      const today = new Date();
-      const next30 = new Date(today.getTime() + 30 * 24 * 60 * 60 * 1000);
-      const fluxoProx = fluxo.filter(f => {
-        const d = new Date(f.data_prevista);
-        return d >= today && d <= next30 && f.status !== 'cancelado';
-      });
-      const entradasProx = fluxoProx.filter(f => f.tipo === 'entrada').reduce((s, f) => s + f.valor_previsto, 0);
-      const saidasProx = fluxoProx.filter(f => f.tipo === 'saida').reduce((s, f) => s + f.valor_previsto, 0);
-      const saldoProj = 54187.06 + entradasProx - saidasProx;
-
-      setCounts({
-        lancamentos: lanc.length,
-        lancTotal: lanc.reduce((s, l) => s + (l.valor || 0), 0),
-        nfs: nfs.length,
-        nfsTotal: nfs.reduce((s, n) => s + (n.valor_total || 0), 0),
-        nfsAberto: nfs.filter(n => n.status !== 'pago').length,
-        titulos: tit.length,
-        titAberto: tit.filter(t => t.status !== 'pago').length,
-        titTotal: tit.reduce((s, t) => s + (t.valor_titulo || 0), 0),
-        compras: comp.length,
-        compTotal: comp.reduce((s, c) => s + (c.valor_total || 0), 0),
-        obras: obras.length,
-        obrasTotal: obras.reduce((s, o) => s + (o.valor || 0), 0),
-        cartoes: cartoes.length,
-        faturas: faturas.length,
-        fatAberta: faturas.filter(f => f.status === 'aberta').length,
-        tributos: trib.length,
-        tribVencer: trib.filter(t => t.status === 'a_vencer').length,
-        tribVencidos: trib.filter(t => t.status === 'vencido').length,
-        funcAtivos: func.filter(f => f.status === 'ativo').length,
-        folhaAtual: folhas.filter(f => f.competencia === today.toISOString().slice(0, 7) && f.status === 'pago').reduce((s, f) => s + (f.salario_liquido || 0), 0),
-        fluxoTotal: fluxo.length,
-        saldoProjetado: saldoProj,
-      });
+        setCounts(await carregarTotaisMapaGeral());
       } catch (e) {
         setError(e.message);
       }

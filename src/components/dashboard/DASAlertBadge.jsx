@@ -13,34 +13,27 @@ export default function DASAlertBadge({ selectedMonth }) {
     if (!selectedMonth) return;
     let cancelled = false;
     async function calc() {
-      let nfs, tributos;
+      let quantidadeNfs, faturamento, dasRegistrado;
       try {
-        [nfs, tributos] = await Promise.all([
-          base44.entities.NotaFiscal.list(),
-          base44.entities.Tributo.list(),
+        const prefixo = selectedMonth.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+        const mes = { data_emissao: { $regex: `^${prefixo}` } };
+        const [quantidade, total, tributos] = await Promise.all([
+          base44.entities.NotaFiscal.count(mes),
+          base44.entities.NotaFiscal.aggregate({ query: { ...mes, cliente: { $ne: 'ANULADA' } }, sum: 'valor_total' }),
+          base44.entities.Tributo.filter({ tipo: 'DAS', competencia: selectedMonth }, undefined, 1),
         ]);
+        quantidadeNfs = quantidade;
+        faturamento = total.rows[0]?.sum_valor_total || 0;
+        dasRegistrado = tributos[0];
       } catch (e) {
         // Rate limit ou erro de rede — silencia e não exibe badge
         return;
       }
       if (cancelled) return;
-
-      // Filtra NFs do mês selecionado
-      const nfsMes = nfs.filter(n => (n.data_emissao || '').startsWith(selectedMonth));
-
-      const faturamento = nfsMes.reduce((sum, n) => {
-        if (!n.valor_total || n.cliente === 'ANULADA') return sum;
-        return sum + (n.valor_total || 0);
-      }, 0);
-
       const dasEstimado = faturamento * ALIQUOTA_ESTIMADA;
 
-      const dasRegistrado = tributos.find(
-        t => t.tipo === 'DAS' && t.competencia === selectedMonth
-      );
-
       if (!dasRegistrado) {
-        setInfo({ tipo: 'sem_das', faturamento, dasEstimado, nfsMes: nfsMes.length });
+        setInfo({ tipo: 'sem_das', faturamento, dasEstimado, nfsMes: quantidadeNfs });
         return;
       }
 
@@ -58,7 +51,7 @@ export default function DASAlertBadge({ selectedMonth }) {
         aliquotaReal,
         alerta_valor: dasRegistrado.alerta_valor,
         status: dasRegistrado.status,
-        nfsMes: nfsMes.length,
+        nfsMes: quantidadeNfs,
       });
     }
     // Debounce para evitar disparos múltiplos em rajada

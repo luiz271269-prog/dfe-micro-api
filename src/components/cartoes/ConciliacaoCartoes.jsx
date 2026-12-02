@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { base44 } from '@/api/base44Client';
+import { lerPaginasRegistros } from '@/lib/lerPaginasRegistros';
 import { AlertCircle, XIcon } from 'lucide-react';
 import { formatCurrency } from '../../lib/formatters';
 import LancamentosEditableTable from './LancamentosEditableTable';
@@ -18,13 +19,18 @@ export default function ConciliacaoCartoes({ lancamentos, selectedMonth, isAnnua
   const [activeKey, setActiveKey] = useState(null);
 
   useEffect(() => {
-    Promise.all([
-      base44.entities.ContaCartao.list(),
-      base44.entities.FaturaCartao.list('-data_vencimento', 300),
-    ]).then(([cartoesData, faturasData]) => {
-      setCartoes(cartoesData);
+    async function carregarReferencias() {
+      const faturasData = await base44.entities.FaturaCartao.list('-data_vencimento', 300);
+      const ids = [...new Set(faturasData.map(f => f.conta_cartao_id).filter(Boolean))];
+      const paginas = [];
+      for (let i = 0; i < ids.length; i += 100) {
+        const query = { id: { $in: ids.slice(i, i + 100) } };
+        paginas.push(lerPaginasRegistros(options => base44.entities.ContaCartao.filter(query, options)));
+      }
+      setCartoes((await Promise.all(paginas)).flat());
       setFaturas(faturasData);
-    });
+    }
+    carregarReferencias();
   }, []);
 
   // Mapa fatura_id -> { bandeira, dia, label } para anotar cada lançamento

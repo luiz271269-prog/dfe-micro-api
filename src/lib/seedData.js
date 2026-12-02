@@ -1,4 +1,5 @@
 import { base44 } from '@/api/base44Client';
+import { lerPaginasRegistros } from '@/lib/lerPaginasRegistros';
 
 const SEED_CARTOES = [
   { nome: 'Acentra — Luiz Carlos', bandeira: 'Acentra', titular: 'Luiz Carlos', tipo: 'pessoal', dia_vencimento: 3, empresa_vinculada: 'pessoal', conta_bancaria_pagamento: 'conta pessoal LC', is_ativo: true },
@@ -301,11 +302,8 @@ async function patchFaturasSicrediNT() {
 }
 
 async function seedLancamentosIfNeeded() {
-  const existing = await base44.entities.LancamentoBancario.list();
-  if (existing.length > 0) return;
-  const dedupSet = new Set(existing.map(l => `${l.data}|${l.descricao}|${l.valor}`));
-  const toInsert = SEED_LANCAMENTOS.filter(l => !dedupSet.has(`${l.data}|${l.descricao}|${l.valor}`));
-  if (toInsert.length > 0) await base44.entities.LancamentoBancario.bulkCreate(toInsert);
+  if (await base44.entities.LancamentoBancario.count() > 0) return;
+  if (SEED_LANCAMENTOS.length > 0) await base44.entities.LancamentoBancario.bulkCreate(SEED_LANCAMENTOS);
 }
 
 async function seedNotasFiscalMarco() {
@@ -337,7 +335,8 @@ async function seedNotasFiscalMarco() {
     { numero: '167', tipo: 'NF', data_emissao: '2026-03-20', cliente: 'FRIGORIFICO SILVA INDUSTRIA E COMERCIO LTDA', vendedor: 'Tiago', valor_total: 5195, valor_recebido: 0, valor_aberto: 5195, status: 'a_vencer', canal_cobranca: 'sicredi' },
     { numero: '168', tipo: 'NF', data_emissao: '2026-03-20', cliente: 'MARIA INES DA ROSA', vendedor: 'Thais', valor_total: 9000, valor_recebido: 9000, valor_aberto: 0, status: 'pago', canal_cobranca: 'sicredi' },
   ];
-  const existing = await base44.entities.NotaFiscal.list();
+  const query = { numero: { $in: NOTAS_MARCO.map(n => n.numero) } };
+  const existing = await lerPaginasRegistros(options => base44.entities.NotaFiscal.filter(query, { ...options, fields: ['numero'] }));
   const existingNumeros = new Set(existing.map(n => n.numero));
   const toInsert = NOTAS_MARCO.filter(n => !existingNumeros.has(n.numero));
   if (toInsert.length > 0) await base44.entities.NotaFiscal.bulkCreate(toInsert);

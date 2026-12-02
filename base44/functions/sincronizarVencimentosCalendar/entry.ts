@@ -1,4 +1,5 @@
 import { createClientFromRequest } from 'npm:@base44/sdk@0.8.34';
+import { lerPaginasOrdemOriginal } from '../../shared/lerPaginasOrdemOriginal.ts';
 
 const CAL_NAME = 'NeuralFin — Vencimentos';
 const CAL_DESC = 'Vencimentos de contas a pagar sincronizados automaticamente pelo NeuralFin';
@@ -15,7 +16,7 @@ async function coletarObrigacoes(base44) {
     base44.asServiceRole.entities.DespesaOperacional.filter({ status: 'pendente' }).catch(() => []),
     base44.asServiceRole.entities.FaturaCartao.filter({ status: 'aberta' }).catch(() => []),
     base44.asServiceRole.entities.FolhaPagamento.filter({ status: 'pendente' }).catch(() => []),
-    base44.asServiceRole.entities.ObraReforma.list().catch(() => []),
+    lerPaginasOrdemOriginal((limit, offset) => base44.asServiceRole.entities.ObraReforma.list(undefined, limit, offset)).catch(() => []),
   ]);
 
   const obrigacoes = [];
@@ -119,7 +120,7 @@ Deno.serve(async (req) => {
 
     const calendarId = await obterOuCriarCalendario(accessToken);
     const obrigacoes = await coletarObrigacoes(base44);
-    const mapas = await base44.asServiceRole.entities.CalendarSyncMap.list().catch(() => []);
+    const mapas = await lerPaginasOrdemOriginal((limit, offset) => base44.asServiceRole.entities.CalendarSyncMap.list(undefined, limit, offset)).catch(() => []);
     const mapaPorChave = new Map(mapas.map(m => [`${m.entidade_tipo}:${m.entidade_id}`, m]));
 
     let criados = 0, atualizados = 0, pulados = 0, erros = 0;
