@@ -1,5 +1,5 @@
 import { createClientFromRequest } from 'npm:@base44/sdk@0.8.54';
-import { previsaoFixa } from '../../shared/despesasFixasPrevisao.ts';
+import { previsaoFixa, PASSO_DIAS } from '../../shared/despesasFixasPrevisao.ts';
 import { deslocarCompetencia } from '../../shared/tributoRegras.ts';
 
 const EMPRESAS = ['NeuralTec', 'Liesch'];
@@ -9,6 +9,17 @@ async function faturamento(db, empresa, comp) {
   const fim = `${deslocarCompetencia(comp, 1)}-01`;
   const r = await db.NotaFiscal.aggregate({ query: { empresa, data_emissao: { $gte: `${comp}-01`, $lt: fim }, status: { $ne: 'anulada' }, is_espelho_ci: { $ne: true } }, sum: 'valor_total' });
   return Math.round(Number(r.rows[0]?.sum_valor_total || 0) * 100) / 100;
+}
+
+// Valor variável: o previsto é a média dos 3 últimos pagamentos baixados da própria despesa; o cadastro acompanha.
+async function valorPrevisto(db, r, dryRun) {
+  const cadastro = Number(r.valor_esperado);
+  if (r.tipo_valor !== 'variavel') return cadastro;
+  const pagos = await db.DespesaOperacional.filter({ regra_recorrente_id: r.id, status: 'pago' }, { sort: '-data', limit: 3 });
+  const media = Math.round(pagos.items.reduce((s, d) => s + (Number(d.valor) || 0), 0) / (pagos.items.length || 1) * 100) / 100;
+  if (!(media > 0)) return cadastro;
+  if (!dryRun && media !== cadastro) await db.RegraRecorrente.update(r.id, { valor_esperado: media });
+  return media;
 }
 
 // Despesas fixas: uma despesa pendente por regra e ocorrência do mês. Nunca declara pagamento.
@@ -22,15 +33,17 @@ async function gerarDespesas(db, comp, dryRun) {
       const desde = r.data_inicio > `${comp}-01` ? r.data_inicio : `${comp}-01`;
       let data = previsaoFixa(r, desde);
       if (!data) { ignoradas.push({ regra: r.nome, motivo: 'Calendário incompleto' }); continue; }
-      const semanal = r.frequencia === 'semanal';
-      if (!semanal && data.slice(0, 7) === comp && await db.DespesaOperacional.count({ regra_recorrente_id: r.id, competencia: comp })) continue;
+      const repete = !!PASSO_DIAS[r.frequencia];
+      let valor;
+      if (!repete && data.slice(0, 7) === comp && await db.DespesaOperacional.count({ regra_recorrente_id: r.id, competencia: comp })) continue;
       while (data?.slice(0, 7) === comp) {
         if (!await db.DespesaOperacional.count({ regra_recorrente_id: r.id, ocorrencia_vencimento: data })) {
-          const nova = { data, competencia: comp, data_vencimento: data, descricao: r.nome, fornecedor: r.fornecedor || r.nome, categoria: r.categoria, origem_compra: r.origem_compra || 'empresa', tipo_compra: r.tipo_compra || 'despesas', empresa: r.empresa, valor: r.valor_esperado, valor_pago: 0, status: 'pendente', forma_pagamento: r.forma_pagamento || 'pix', recorrente: true, regra_recorrente_id: r.id, ocorrencia_vencimento: data, observacoes: `Regra recorrente ${r.id} · ${r.nome} · gerada automaticamente no início do mês` };
+          valor ??= await valorPrevisto(db, r, dryRun);
+          const nova = { data, competencia: comp, data_vencimento: data, descricao: r.nome, fornecedor: r.fornecedor || r.nome, categoria: r.categoria, origem_compra: r.origem_compra || 'empresa', tipo_compra: r.tipo_compra || 'despesas', empresa: r.empresa, valor, valor_previsto: valor, valor_pago: 0, status: 'pendente', forma_pagamento: r.forma_pagamento || 'pix', recorrente: true, regra_recorrente_id: r.id, ocorrencia_vencimento: data, observacoes: `Regra recorrente ${r.id} · ${r.nome} · gerada automaticamente no início do mês` };
           if (!dryRun) await db.DespesaOperacional.create(nova);
-          geradas.push({ regra: r.nome, empresa: r.empresa, vencimento: data, valor: r.valor_esperado });
+          geradas.push({ regra: r.nome, empresa: r.empresa, vencimento: data, valor });
         }
-        if (!semanal) break;
+        if (!repete) break;
         data = previsaoFixa(r, proximoDia(data));
       }
     }

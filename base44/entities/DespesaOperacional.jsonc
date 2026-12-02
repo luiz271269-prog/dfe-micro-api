@@ -30,6 +30,10 @@
     "valor": {
       "type": "number"
     },
+    "valor_previsto": {
+      "type": "number",
+      "title": "Valor previsto pela despesa fixa quando o t\u00edtulo foi gerado"
+    },
     "valor_pago": {
       "type": "number",
       "default": 0,

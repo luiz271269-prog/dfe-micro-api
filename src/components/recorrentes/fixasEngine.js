@@ -33,16 +33,21 @@ export function descobrirFixas(lancamentos, regras = []) {
   }
   return sugestoes.sort((a, b) => b.meses_distintos - a.meses_distintos);
 }
+// Periodicidades por dias corridos (a partir da data inicial) e por meses (a partir do mês inicial).
+export const PASSO_DIAS = { semanal: 7, quinzenal: 14 };
+export const INTERVALO_MESES = { mensal: 1, bimestral: 2, trimestral: 3, semestral: 6, anual: 12 };
+export const FREQUENCIAS = { semanal: 'Semanal', quinzenal: 'Quinzenal', mensal: 'Mensal', bimestral: 'Bimestral', trimestral: 'Trimestral', semestral: 'Semestral', anual: 'Anual' };
 export function proximaPrevisao(regra, desde) {
   if (!regra.is_ativa) return null;
   const inicio = new Date(`${desde}T12:00:00Z`);
-  if (regra.frequencia === 'semanal') {
+  const passo = PASSO_DIAS[regra.frequencia] * 86400000;
+  if (passo) {
     if (!regra.data_inicio) return null;
-    const d = new Date(`${regra.data_inicio}T12:00:00Z`), passos = Math.max(0, Math.ceil((inicio - d) / 604800000));
-    return new Date(d.getTime() + passos * 604800000).toISOString().slice(0, 10);
+    const d = new Date(`${regra.data_inicio}T12:00:00Z`), passos = Math.max(0, Math.ceil((inicio - d) / passo));
+    return new Date(d.getTime() + passos * passo).toISOString().slice(0, 10);
   }
   if (!(regra.dia_vencimento > 0)) return null;
-  const intervalo = { mensal: 1, trimestral: 3, anual: 12 }[regra.frequencia || 'mensal'];
+  const intervalo = INTERVALO_MESES[regra.frequencia || 'mensal'];
   if (!intervalo || (intervalo > 1 && !regra.mes_inicio)) return null;
   const [ia, im] = (regra.mes_inicio || desde.slice(0, 7)).split('-').map(Number);
   for (let i = 0; i < 120; i++) {

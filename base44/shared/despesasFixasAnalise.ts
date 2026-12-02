@@ -1,7 +1,7 @@
 import { lerCompleto } from './conciliacaoLeitura.ts';
 import { avaliarFixa, normalizarFixa } from './despesasFixas.ts';
 
-const FATOR = { semanal: 52 / 12, mensal: 1, trimestral: 1 / 3, anual: 1 / 12 };
+const FATOR = { semanal: 52 / 12, quinzenal: 26 / 12, mensal: 1, bimestral: 1 / 2, trimestral: 1 / 3, semestral: 1 / 6, anual: 1 / 12 };
 const r2 = v => Math.round(v * 100) / 100;
 const somar = (mapa, chave, valor) => mapa.set(chave, (mapa.get(chave) || 0) + valor);
 const maior = mapa => [...mapa.entries()].sort((a, b) => b[1] - a[1])[0]?.[0] ?? null;

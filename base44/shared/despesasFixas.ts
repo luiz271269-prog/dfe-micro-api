@@ -1,3 +1,4 @@
+import { PASSO_DIAS, INTERVALO_MESES } from './despesasFixasPrevisao.ts';
 export const normalizarFixa = s => String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toUpperCase().replace(/[^A-Z0-9 ]/g, ' ').replace(/\s+/g, ' ').trim();
 export async function carregarFixas(db, entidade, filtro) {
   const rows = [];
@@ -21,14 +22,14 @@ export function avaliarFixa(r, l, canal) {
   const [ia, im] = (r.mes_inicio || data.slice(0, 7)).split('-').map(Number);
   const distancia = (ano - ia) * 12 + mes - im;
   const freq = r.frequencia || 'mensal';
-  const intervalo = { mensal: 1, trimestral: 3, anual: 12 }[freq];
+  const intervalo = INTERVALO_MESES[freq], passo = PASSO_DIAS[freq];
   const dias = r.data_inicio ? Math.round((Date.parse(data + 'T12:00:00Z') - Date.parse(r.data_inicio + 'T12:00:00Z')) / 86400000) : -1;
-  const ciclo = freq === 'semanal' ? dias >= 0 && dias % 7 === 0 : !!intervalo && distancia >= 0 && distancia % intervalo === 0 && (intervalo === 1 || !!r.mes_inicio);
+  const ciclo = passo ? dias >= 0 && dias % passo === 0 : !!intervalo && distancia >= 0 && distancia % intervalo === 0 && (intervalo === 1 || !!r.mes_inicio);
   const esperado = Math.min(Number(r.dia_vencimento), new Date(Date.UTC(ano, mes, 0)).getUTCDate());
-  const dataOk = ciclo && (freq === 'semanal' || (esperado >= 1 && dia === esperado));
+  const dataOk = ciclo && (!!passo || (esperado >= 1 && dia === esperado));
   const valorOk = Number(r.valor_esperado) > 0 && Math.abs(Math.abs(l.valor) - r.valor_esperado) / r.valor_esperado * 100 <= (r.tolerancia_percentual ?? 5);
   const motivos = [!dataOk && 'Data fora do dia/ciclo previsto', !valorOk && 'Valor fora da tolerância'].filter(Boolean);
-  return { bloqueada: motivos.length > 0, motivo: motivos.join(' · ') || 'Descrição, data e valor compatíveis; confirmar após revisão', data, valor: Math.abs(l.valor), diff_dias: freq === 'semanal' ? 0 : esperado ? dia - esperado : 0, vencimento: freq === 'semanal' ? data : `${data.slice(0, 7)}-${String(esperado || dia).padStart(2, '0')}` };
+  return { bloqueada: motivos.length > 0, motivo: motivos.join(' · ') || 'Descrição, data e valor compatíveis; confirmar após revisão', data, valor: Math.abs(l.valor), diff_dias: passo ? 0 : esperado ? dia - esperado : 0, vencimento: passo ? data : `${data.slice(0, 7)}-${String(esperado || dia).padStart(2, '0')}` };
 }
 export async function validarClassificacaoFixa(db, regra) {
   if (!['NeuralTec','Liesch'].includes(regra.empresa)) throw new Error('Defina a empresa da despesa fixa antes de conciliar.');

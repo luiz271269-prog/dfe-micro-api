@@ -2,6 +2,8 @@ import { useMemo, useState } from 'react';
 import { addMonths, format } from 'date-fns';
 import PeriodoRecorrentes from '@/components/recorrentes/PeriodoRecorrentes';
 import FrequenciaRecorrente from '@/components/recorrentes/FrequenciaRecorrente';
+import FixaValorChaveCampos from '@/components/recorrentes/FixaValorChaveCampos';
+import { PASSO_DIAS } from '@/components/recorrentes/fixasEngine';
 import CriarRegraExtratoDialog from '@/components/recorrentes/CriarRegraExtratoDialog';
 import RevisaoFixasDialog from '@/components/recorrentes/RevisaoFixasDialog';
 import BaixasFixasAcesso from '@/components/recorrentes/BaixasFixasAcesso';
@@ -29,7 +31,8 @@ const FORMAS = ['pix','boleto','debito_automatico','cartao','transferencia'];
 
 const vazio = {
   nome: '', padrao_descricao: '', fornecedor: '', valor_esperado: '',
-  tolerancia_percentual: 5, dia_vencimento: '', categoria: 'outro',
+  tolerancia_percentual: 10, dia_vencimento: '', categoria: 'outro',
+  tipo_valor: 'fixo', cnpj_cpf: '', estabelecimento_cartao: '',
   origem_compra: 'empresa', tipo_compra: 'despesas',
   empresa: 'NeuralTec', forma_pagamento: 'pix', is_ativa: true, observacoes: '',
   frequencia: 'mensal', data_inicio: '', mes_inicio: '', conta_bancaria: '',
@@ -114,12 +117,14 @@ export default function Recorrentes() {
     const naturezas = conta?.naturezas_vinculadas?.length ? conta.naturezas_vinculadas : [conta?.natureza_vinculada].filter(Boolean);
     if (!EMPRESAS.includes(form.empresa)||form.tipo_compra!=='despesas'||form.origem_compra!=='empresa') {setFormErro('Defina a empresa, natureza despesas operacionais e centro de custo empresa. Registros de outros módulos permanecem no histórico.');return;}
     if (!conta || !naturezas.includes('despesas')) { setFormErro('Selecione uma conta operacional ativa do plano de contas.'); return; }
-    if (form.frequencia !== 'semanal' && (!(Number(form.dia_vencimento) >= 1) || !Number.isInteger(Number(form.dia_vencimento)) || !/^\d{4}-(0[1-9]|1[0-2])$/.test(form.mes_inicio || ''))) { setFormErro('Informe o dia e o mês inicial da previsão.'); return; }
+    if (!PASSO_DIAS[form.frequencia] && (!(Number(form.dia_vencimento) >= 1) || !Number.isInteger(Number(form.dia_vencimento)) || !/^\d{4}-(0[1-9]|1[0-2])$/.test(form.mes_inicio || ''))) { setFormErro('Informe o dia e o mês inicial da previsão.'); return; }
     if (!(Number(form.valor_esperado) > 0) || !form.origem_compra || !tiposPermitidos[form.tipo_compra]) { setFormErro('Informe um valor positivo e complete a classificação.'); return; }
-    if (form.frequencia === 'semanal' && !/^\d{4}-(0[1-9]|1[0-2])-([0-2]\d|3[01])$/.test(form.data_inicio || '')) { setFormErro('Informe a data inicial da recorrência semanal.'); return; }
+    if (PASSO_DIAS[form.frequencia] && !/^\d{4}-(0[1-9]|1[0-2])-([0-2]\d|3[01])$/.test(form.data_inicio || '')) { setFormErro('Informe a data inicial da recorrência.'); return; }
     if (['trimestral', 'anual'].includes(form.frequencia) && !/^\d{4}-(0[1-9]|1[0-2])$/.test(form.mes_inicio || '')) { setFormErro('Informe o mês inicial da recorrência.'); return; }
     if (form.dia_vencimento && (Number(form.dia_vencimento) < 1 || Number(form.dia_vencimento) > 31)) { setFormErro('O dia esperado deve estar entre 1 e 31.'); return; }
     if (Number(form.tolerancia_percentual) < 0 || Number(form.tolerancia_percentual) > 100) { setFormErro('Use tolerância de 0 a 100%.'); return; }
+    const documento = String(form.cnpj_cpf || '').replace(/\D/g, '');
+    if (documento && ![11, 14].includes(documento.length)) { setFormErro('CNPJ deve ter 14 números e CPF, 11.'); return; }
 
     setSaving(true);
     try {
@@ -127,7 +132,7 @@ export default function Recorrentes() {
       const repetidas=await base44.entities.RegraRecorrente.count({$and:[{id:{$ne:editando},empresa:form.empresa,frequencia:form.frequencia,padrao_descricao:{$regex:`^${padrao}$`,$options:'i'},forma_pagamento:form.forma_pagamento==='cartao'?'cartao':{$ne:'cartao'}},{$or:[{conta_bancaria:form.conta_bancaria||''},...(!form.conta_bancaria?[{conta_bancaria:{$exists:false}},{conta_bancaria:null}]:[])]}]});
       if(repetidas)throw new Error('Já existe uma regra com este padrão, conta e frequência. Edite a existente.');
       const { id, created_date, updated_date, created_by, created_by_id, realizado, revisao_cadastro, conciliacao_token, conciliacao_iniciada_em, ...campos } = form;
-      const data = { ...campos, nome: form.nome.trim(), padrao_descricao: form.padrao_descricao.trim(), valor_esperado: Number(form.valor_esperado), tolerancia_percentual: Number(form.tolerancia_percentual), dia_vencimento: parseInt(form.dia_vencimento) || null };
+      const data = { ...campos, nome: form.nome.trim(), padrao_descricao: form.padrao_descricao.trim(), valor_esperado: Number(form.valor_esperado), tolerancia_percentual: Number(form.tolerancia_percentual), dia_vencimento: parseInt(form.dia_vencimento) || null, cnpj_cpf: documento, estabelecimento_cartao: (form.estabelecimento_cartao || '').trim() };
       if (editando === 'novo') await base44.entities.RegraRecorrente.create(data);
       else await base44.entities.RegraRecorrente.update(editando, data);
       setEditando(null);
@@ -206,6 +211,7 @@ export default function Recorrentes() {
               <Input type="number" min="1" max="31" value={form.dia_vencimento} onChange={e => setForm({ ...form, dia_vencimento: e.target.value })} />
             </div>
             <FrequenciaRecorrente form={form} onChange={setForm} />
+            <FixaValorChaveCampos form={form} onChange={setForm} />
             <CampoClassificacao eixo="origem" label="Centro de custo" value={form.origem_compra} onChange={v => setForm({ ...form, origem_compra: v })} />
             <CampoClassificacao eixo="tipo" label="Natureza da despesa" value={form.tipo_compra} onChange={v => setForm({ ...form, tipo_compra: v })} />
             <CampoClassificacao eixo="categoria" natureza={form.tipo_compra} label="Categoria (plano de contas)" value={form.categoria} onChange={v => setForm({ ...form, categoria: v })} />

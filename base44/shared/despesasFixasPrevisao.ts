@@ -1,13 +1,17 @@
+// Periodicidades por dias corridos (a partir da data inicial) e por meses (a partir do mês inicial).
+export const PASSO_DIAS={semanal:7,quinzenal:14};
+export const INTERVALO_MESES={mensal:1,bimestral:2,trimestral:3,semestral:6,anual:12};
 export function previsaoFixa(r,desde) {
   if(!r.is_ativa)return null;
   const inicio=new Date(`${desde}T12:00:00Z`);
-  if(r.frequencia==='semanal'){
+  const passo=PASSO_DIAS[r.frequencia]*86400000;
+  if(passo){
     if(!r.data_inicio)return null;
-    const d=new Date(`${r.data_inicio}T12:00:00Z`),n=Math.max(0,Math.ceil((inicio-d)/604800000));
-    return new Date(d.getTime()+n*604800000).toISOString().slice(0,10);
+    const d=new Date(`${r.data_inicio}T12:00:00Z`),n=Math.max(0,Math.ceil((inicio-d)/passo));
+    return new Date(d.getTime()+n*passo).toISOString().slice(0,10);
   }
   if(!(r.dia_vencimento>0))return null;
-  const intervalo={mensal:1,trimestral:3,anual:12}[r.frequencia||'mensal'];
+  const intervalo=INTERVALO_MESES[r.frequencia||'mensal'];
   if(!intervalo||intervalo>1&&!r.mes_inicio)return null;
   const [a,m]=(r.mes_inicio||desde.slice(0,7)).split('-').map(Number);
   for(let i=0;i<120;i++){

@@ -5,6 +5,8 @@
  * - Também "aprende" sugerindo novas regras a partir de débitos repetidos no histórico.
  */
 
+import { PASSO_DIAS, INTERVALO_MESES } from '@/components/recorrentes/fixasEngine';
+
 function normalize(str) {
   return (str || '').toUpperCase().replace(/[^A-Z0-9 ]/g, ' ').replace(/\s+/g, ' ').trim();
 }
@@ -17,12 +19,13 @@ export function aplicarRegra(lancamento, regra) {
   if (!regra.is_ativa) return { match: false };
   if (regra.conta_bancaria && regra.conta_bancaria !== lancamento.conta_bancaria) return { match: false };
   const frequencia = regra.frequencia || 'mensal';
-  if (frequencia === 'semanal') {
+  const passo = PASSO_DIAS[frequencia];
+  if (passo) {
     if (!regra.data_inicio || !lancamento.data) return { match: false };
     const dias = Math.round((Date.parse(`${lancamento.data}T12:00:00Z`) - Date.parse(`${regra.data_inicio}T12:00:00Z`)) / 86400000);
-    if (!Number.isFinite(dias) || dias < 0 || dias % 7 !== 0) return { match: false };
+    if (!Number.isFinite(dias) || dias < 0 || dias % passo !== 0) return { match: false };
   } else {
-    const intervalo = { mensal: 1, trimestral: 3, anual: 12 }[frequencia];
+    const intervalo = INTERVALO_MESES[frequencia];
     if (!intervalo || (intervalo > 1 && !regra.mes_inicio)) return { match: false };
     if (regra.mes_inicio) {
       const [ano, mes] = (lancamento.data || '').slice(0, 7).split('-').map(Number);
