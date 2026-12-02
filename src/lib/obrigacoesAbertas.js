@@ -1,16 +1,16 @@
 import { base44 } from '@/api/base44Client';
 import { vencimentoFolha } from '@/lib/folhaCalendario';
+import consultarCartoesDasFaturas from '@/lib/consultarCartoesDasFaturas';
 import { chamarBaixas } from '@/components/baixas/baixasService';
 import { saldoGuia } from '@/components/tributos/tributoFluxo';
 
 // Carrega todas as obrigações em aberto (não vinculadas ao extrato) num formato único
 // { entidade_tipo, entidade_id, descricao, fornecedor, valor, data_vencimento, tipo_label }
 export async function carregarObrigacoesAbertas() {
-  const [despesas, tributos, faturas, cartoes, folhas, vinculos] = await Promise.all([
+  const [despesas, tributos, faturas, folhas, vinculos] = await Promise.all([
     base44.entities.DespesaOperacional.list('-data_vencimento', 800),
     base44.entities.Tributo.list('-data_vencimento', 500),
     base44.entities.FaturaCartao.list('-data_vencimento', 300),
-    base44.entities.ContaCartao.list(),
     base44.entities.FolhaPagamento.list('-competencia', 500),
     base44.entities.VinculoExtrato.list('-created_date', 5000),
   ]);
@@ -35,9 +35,11 @@ export async function carregarObrigacoesAbertas() {
     });
   });
 
-  faturas.filter(f => f.status === 'aberta' || f.status === 'vencida').forEach(f => {
-    if (vinc.has(`FaturaCartao-${f.id}`)) return;
-    const c = cartoes.find(x => x.id === f.conta_cartao_id);
+  const faturasAbertas = faturas.filter(f => (f.status === 'aberta' || f.status === 'vencida') && !vinc.has(`FaturaCartao-${f.id}`));
+  const cartoes = await consultarCartoesDasFaturas(faturasAbertas, ['id', 'nome']);
+  const cartoesPorId = new Map(cartoes.map(c => [c.id, c]));
+  faturasAbertas.forEach(f => {
+    const c = cartoesPorId.get(f.conta_cartao_id);
     lista.push({
       entidade_tipo: 'FaturaCartao', entidade_id: f.id, tipo_label: 'fatura',
       descricao: `Fatura ${c?.nome || 'Cartão'} — ${f.mes_referencia}`, fornecedor: c?.nome || 'Cartão',

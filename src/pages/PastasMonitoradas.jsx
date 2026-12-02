@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import { base44 } from '@/api/base44Client';
 import { Button } from '@/components/ui/button';
 import { Play, Loader2, FileText, ExternalLink } from 'lucide-react';
@@ -7,28 +7,65 @@ import PastaMonitoradaCard from '@/components/drive/PastaMonitoradaCard';
 import AdicionarPastaCard from '@/components/drive/AdicionarPastaCard';
 import { varreduraDiariaDrive } from '@/functions/varreduraDiariaDrive';
 import { formatDate } from '@/lib/formatters';
+import { lerPaginasRegistros } from '@/lib/lerPaginasRegistros';
 
 export default function PastasMonitoradas() {
   const [configs, setConfigs] = useState([]);
+  const [tiposUsados, setTiposUsados] = useState([]);
+  const [cursor, setCursor] = useState(null);
+  const [carregandoMais, setCarregandoMais] = useState(false);
+  const [erroConfigs, setErroConfigs] = useState(null);
+  const [erroMais, setErroMais] = useState(null);
+  const versao = useRef(0);
   const [comprovantes, setComprovantes] = useState([]);
   const [loading, setLoading] = useState(true);
   const [rodando, setRodando] = useState(false);
   const [resultado, setResultado] = useState(null);
+  const pastas = base44.entities.ConfigDrivePastaXML;
+  const buscarPastas = (proximo) => pastas.list({ sort: '-created_date', limit: 25, ...(proximo ? { cursor: proximo } : {}) });
 
   async function load() {
+    const atual = ++versao.current;
     setLoading(true);
-    const [cfgs, inbox] = await Promise.all([
-      base44.entities.ConfigDrivePastaXML.list(),
-      base44.entities.ComprovanteInbox.filter({ status: 'novo' }, '-modificado_em', 50),
-    ]);
-    setConfigs(cfgs || []);
-    setComprovantes(inbox || []);
-    setLoading(false);
+    setErroConfigs(null);
+    setErroMais(null);
+    setCarregandoMais(false);
+    try {
+      const [pagina, tipos, inbox] = await Promise.all([
+        buscarPastas(),
+        lerPaginasRegistros(options => pastas.list({ ...options, distinct: 'tipo_pasta' })),
+        base44.entities.ComprovanteInbox.filter({ status: 'novo' }, '-modificado_em', 50),
+      ]);
+      if (atual !== versao.current) return;
+      setConfigs(pagina.items);
+      setCursor(pagina.has_more ? pagina.next_cursor : null);
+      setTiposUsados(tipos);
+      setComprovantes(inbox || []);
+    } catch (e) {
+      if (atual === versao.current) setErroConfigs(e.message);
+    } finally {
+      if (atual === versao.current) setLoading(false);
+    }
   }
 
-  useEffect(() => { load(); }, []);
+  async function carregarMais() {
+    if (!cursor || carregandoMais) return;
+    const atual = versao.current;
+    setCarregandoMais(true);
+    setErroMais(null);
+    try {
+      const pagina = await buscarPastas(cursor);
+      if (atual !== versao.current) return;
+      setConfigs(anteriores => [...anteriores, ...pagina.items]);
+      setCursor(pagina.has_more ? pagina.next_cursor : null);
+    } catch (e) {
+      if (atual === versao.current) setErroMais(e.message);
+    } finally {
+      if (atual === versao.current) setCarregandoMais(false);
+    }
+  }
 
-  const tiposUsados = configs.map(c => c.tipo_pasta);
+  useEffect(() => { load(); return () => { versao.current++; }; }, []);
 
   async function rodarAgora() {
     setRodando(true);
@@ -74,12 +111,23 @@ export default function PastasMonitoradas() {
         </div>
       )}
 
-      <div className="grid grid-cols-1 md:grid-cols-2 gap-4 mb-8">
-        {configs.map(cfg => (
-          <PastaMonitoradaCard key={cfg.id} config={cfg} onChange={load} />
-        ))}
-        <AdicionarPastaCard tiposUsados={tiposUsados} onChange={load} />
-      </div>
+      {erroConfigs ? (
+        <div className="mb-8 space-y-2">
+          <p className="text-sm text-destructive" role="alert">Não foi possível carregar as pastas: {erroConfigs}</p>
+          <Button variant="outline" onClick={load}>Tentar novamente</Button>
+        </div>
+      ) : (
+        <div className="mb-8 space-y-3">
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+            {configs.map(cfg => (
+              <PastaMonitoradaCard key={cfg.id} config={cfg} onChange={load} />
+            ))}
+            <AdicionarPastaCard tiposUsados={tiposUsados} onChange={load} />
+          </div>
+          {erroMais && <p className="text-sm text-destructive" role="alert">Não foi possível carregar mais pastas: {erroMais}</p>}
+          {cursor && <Button variant="outline" onClick={carregarMais} disabled={carregandoMais}>{carregandoMais ? 'Carregando…' : 'Carregar mais pastas'}</Button>}
+        </div>
+      )}
 
       <div>
         <h2 className="text-lg font-bold text-foreground mb-3">Comprovantes novos no inbox ({comprovantes.length})</h2>

@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { base44 } from '@/api/base44Client';
 import { arquivoDoLote } from '@/lib/papelImportacao';
+import consultarCartoesDasFaturas from '@/lib/consultarCartoesDasFaturas';
 import { motivoDoLote, ORDEM_LOTE } from '@/components/cartoes/importacoes/rotulosImportacao';
 
 const comoLista = (r) => (Array.isArray(r) ? r : r?.items || []);
@@ -23,15 +24,15 @@ export default function useAuditoriaImportacoesFaturas(refresh) {
     setEstado((e) => ({ ...e, carregando: true, erro: null }));
     (async () => {
       try {
-        const [cartoes, faturas, lotes, contagem] = await Promise.all([
-          base44.entities.ContaCartao.list(),
+        const [faturas, lotes, contagem] = await Promise.all([
           base44.entities.FaturaCartao.list('-data_vencimento', 300),
           base44.entities.ImportBatch.filter({ batch_type: 'fatura_cartao' }, '-created_date', 300),
           base44.entities.LancamentoCartao.aggregate({ groupBy: 'fatura_id' }),
         ]);
         const listaFaturas = comoLista(faturas);
         const listaLotes = comoLista(lotes);
-        const mapaCartoes = new Map(comoLista(cartoes).map((c) => [c.id, c]));
+        const cartoes = await consultarCartoesDasFaturas(listaFaturas);
+        const mapaCartoes = new Map(cartoes.map((c) => [c.id, c]));
         const mapaLotes = new Map(listaLotes.map((b) => [b.id, b]));
         const lancamentos = new Map((contagem.rows || []).map((r) => [r.fatura_id, r.count]));
 

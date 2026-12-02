@@ -9,8 +9,8 @@ export default function DiagnosticoCartoes() {
 
   useEffect(() => {
     async function diagnose() {
-      const [cartoes, faturas, lancamentos, importBatches] = await Promise.all([
-        base44.entities.ContaCartao.list(),
+      const [totalCartoes, faturas, lancamentos, importBatches] = await Promise.all([
+        base44.entities.ContaCartao.count(),
         base44.entities.FaturaCartao.list('-created_date', 500),
         base44.entities.LancamentoCartao.list('-created_date', 500),
         base44.entities.ImportBatch.filter({ batch_type: 'fatura_cartao' }),
@@ -31,7 +31,7 @@ export default function DiagnosticoCartoes() {
       const faturasSemLanc = faturas.filter(f => !lancPorFatura[f.id]).length;
 
       setData({
-        totalCartoes: cartoes.length,
+        totalCartoes,
         totalFaturas: faturas.length,
         totalLancamentos: lancamentos.length,
         faturasPorMes,
