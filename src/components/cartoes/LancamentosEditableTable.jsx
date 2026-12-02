@@ -127,15 +127,20 @@ export default function LancamentosEditableTable({ lancamentos, onReload }) {
                         .then(({ aplicados }) => { if (aplicados > 0 && onReload) onReload(); })
                         .catch(() => {});
                     }
+                    onReload?.();
                   }} />
                 </td>
                 <td className="py-1.5 pr-2">
                   <OrigemCartaoSelector record={l} onSaved={(id, classificacao) => {
                     setLocalRows(prev => prev.map(row => row.id === id ? { ...row, ...classificacao } : row));
+                    onReload?.();
                   }} />
                 </td>
                 <td className="py-1.5 pr-2">
-                  <SeletorClassificacao eixo="tipo" entityName="LancamentoCartao" record={l} field="tipo_compra" />
+                  <SeletorClassificacao eixo="tipo" entityName="LancamentoCartao" record={l} field="tipo_compra" onChange={(id, field, v) => {
+                    setLocalRows(prev => prev.map(r => r.id === id ? { ...r, [field]: v } : r));
+                    onReload?.();
+                  }} />
                 </td>
                 <td className={`py-1.5 text-right font-medium tabular-nums ${l.valor < 0 ? 'text-green-600' : ''}`}>
                   {formatCurrency(l.valor)}
