@@ -19,7 +19,7 @@ export default function SeletorClassificacao({ eixo, entityName, record, field, 
     const aplicado = data?.classificacao?.[field] ?? v;
     setValor(aplicado);
     if (onChange) onChange(record.id, field, aplicado);
-    window.dispatchEvent(new Event('neuralfinRefresh'));
+    window.dispatchEvent(new CustomEvent('neuralfinRefresh', { detail: { classificacao: true } }));
   }
 
   if (eixo === 'tipo') return <TipoGastoSelector entityName={entityName} record={record} onChange={onChange} />;

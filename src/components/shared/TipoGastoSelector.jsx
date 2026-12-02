@@ -22,7 +22,7 @@ export default function TipoGastoSelector({ entityName, record, onChange }) {
       if (data?.error) throw new Error(data.error);
       setValor(tipo); setEditing(false);
       onChange?.(record.id, 'tipo_compra', tipo);
-      window.dispatchEvent(new Event('neuralfinRefresh'));
+      window.dispatchEvent(new CustomEvent('neuralfinRefresh', { detail: { classificacao: true } }));
     } catch (err) { setError(err.response?.data?.error || err.message); }
     finally { setSaving(false); }
   }

@@ -1,4 +1,4 @@
-import { useState, useEffect, useMemo } from 'react';
+import { useState, useEffect, useMemo, useRef } from 'react';
 import { base44 } from '@/api/base44Client';
 import { lerCartoesEmOrdemOriginal } from '@/lib/lerPaginasRegistros';
 import { Plus, CreditCard, ChevronDown, ChevronUp, Calendar, PieChart, DollarSign, AlertCircle } from 'lucide-react';
@@ -126,6 +126,7 @@ export default function Cartoes() {
   const [expandedFatura, setExpandedFatura] = useState(null);
   const [showFaturaForm, setShowFaturaForm] = useState(false);
   const [editingLanc, setEditingLanc] = useState(null);
+  const classificados = useRef(new Map());
   const [faturaForm, setFaturaForm] = useState({
     conta_cartao_id: '', mes_referencia: '', data_vencimento: '',
     valor_total: '', status: 'aberta', data_pagamento: '', valor_pago: '0'
@@ -155,9 +156,19 @@ export default function Cartoes() {
   useEffect(() => {
     loadData();
     let timer = null;
-    const debouncedLoad = () => {
+    let forcar = false;
+    const pendentes = new Set();
+    // Classificação feita nesta tela já foi aplicada localmente: não recarrega tudo do servidor.
+    const debouncedLoad = (e) => {
+      if (e?.detail?.classificacao) return;
+      if (e?.type === 'update' && e.id) pendentes.add(e.id); else forcar = true;
       if (timer) clearTimeout(timer);
-      timer = setTimeout(() => loadData(true), 3000);
+      timer = setTimeout(() => {
+        // O aviso do servidor pode chegar antes da resposta do salvamento; por isso a checagem é feita aqui.
+        const soClassificacao = !forcar && [...pendentes].every((id) => Date.now() - (classificados.current.get(id) || 0) < 15000);
+        pendentes.clear(); forcar = false;
+        if (!soClassificacao) loadData(true);
+      }, 3000);
     };
     window.addEventListener('neuralfinRefresh', debouncedLoad);
     const unsubFat = base44.entities.FaturaCartao.subscribe(debouncedLoad);
@@ -172,6 +183,7 @@ export default function Cartoes() {
 
   // Atualiza a classificação na tela sem recarregar tudo do servidor a cada clique.
   function patchLancamento(id, patch) {
+    classificados.current.set(id, Date.now());
     setLancamentos((prev) => prev.map((l) => l.id === id ? { ...l, ...patch } : l));
   }
 

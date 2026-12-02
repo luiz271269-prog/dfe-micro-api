@@ -15,7 +15,7 @@ export default function OrigemCartaoSelector({ record, onSaved }) {
       if (data.error) throw new Error(data.error);
       setValor(data.classificacao.origem_compra); setEditing(false); setSaved(data.classificacao.origem_compra === v ? 'Salvo' : 'Salvo com ajuste do plano de contas');
       onSaved?.(record.id, data.classificacao);
-      window.dispatchEvent(new Event('neuralfinRefresh'));
+      window.dispatchEvent(new CustomEvent('neuralfinRefresh', { detail: { classificacao: true } }));
     } catch (e) { setError(e.response?.data?.error || e.message); } finally { setSaving(false); }
   }
   return <div className="space-y-1">

@@ -27,7 +27,8 @@ export default function useVinculosLancamentos(lancamentos = []) {
     },
   });
   useEffect(() => {
-    const refresh = () => client.invalidateQueries({ queryKey: ['vinculos-lancamentos-cartao'] });
+    // Mudar só a classificação não altera vínculos: não refaz a consulta.
+    const refresh = (e) => e?.detail?.classificacao || client.invalidateQueries({ queryKey: ['vinculos-lancamentos-cartao'] });
     const unsub = ['ItemCompra', 'DespesaOperacional', 'ObraReforma', 'VinculoCartao'].map(e => base44.entities[e].subscribe(refresh));
     window.addEventListener('neuralfinRefresh', refresh);
     return () => { unsub.forEach(fn => fn()); window.removeEventListener('neuralfinRefresh', refresh); };
