@@ -64,6 +64,8 @@ export default async function(req) {
       return Response.json({success:true,has_more:page.has_more,next_cursor:page.next_cursor});
     }
     if(b.acao==='finalizar'){
+      let notas:any={};try{notas=JSON.parse(batch.notes||'{}')}catch{}
+      const divergencias=[];
       if(batch.batch_type==='fatura_cartao'){
         const docs=await db.RegistroImportacao.filter({import_batch_id:batch.id,entidade_tipo:'FaturaCartao'},{limit:10});
         if(!docs.items.length||docs.has_more)throw new Error('Fatura não identificada para fechamento.');
@@ -72,15 +74,22 @@ export default async function(req) {
           const a=await db.LancamentoCartao.aggregate({query:{fatura_id:f.id},groupBy:'tipo_linha',sum:'valor'});
           const porTipo=Object.fromEntries((a.rows||[]).map(r=>[r.tipo_linha||'despesa',Number(r.sum_valor)||0]));
           // Pagamentos antecipados/anterior ficam fora da composição quando o total impresso já é líquido.
-          const semPagamento=Math.round((((porTipo.despesa||0)+(porTipo.credito||0))*100))/100;
+          // Linhas de tipo indefinido entram na soma até a revisão (não são descartadas).
+          const semPagamento=Math.round((((porTipo.despesa||0)+(porTipo.credito||0)+(porTipo.indefinido||0))*100))/100;
           const comPagamento=Math.round(((semPagamento+(porTipo.pagamento||0))*100))/100;
           const somaTotal=Number((await db.LancamentoCartao.aggregate({query:{fatura_id:f.id},sum:'valor'})).rows?.[0]?.sum_valor||0);
           const total=Number(f.valor_total);
-          if(![semPagamento,comPagamento,somaTotal].some(v=>Math.abs(v-total)<=0.02))throw new Error('Composição divergente do total da fatura. Nenhum pagamento foi alterado.');
+          if(![semPagamento,comPagamento,somaTotal].some(v=>Math.abs(v-total)<=0.02)){
+            // Divergência só fecha com confirmação explícita e motivo, registrada no lote.
+            const motivo=typeof b.divergencia_confirmada?.motivo==='string'?b.divergencia_confirmada.motivo.trim().slice(0,500):'';
+            if(motivo.length<3)throw new Error('Composição divergente do total da fatura. Confirme a divergência na revisão, com o motivo, para fechar a importação. Nenhum pagamento foi alterado.');
+            divergencias.push({fatura_id:f.id,total,soma_sem_pagamentos:semPagamento,soma_com_pagamentos:comPagamento,soma_todas_linhas:somaTotal,diferenca:Math.round((total-semPagamento)*100)/100,motivo,confirmado_por:user.email||user.id,usuario_id:user.id,confirmado_em:new Date().toISOString()});
+          }
         }
       }
+      if(divergencias.length)notas.divergencia_confirmada=divergencias;
       const result=await resumoImportacao(db,batch.id);
-      await db.ImportBatch.update(batch.id,{status:'completed',total_records:result.lidos,success_count:result.criados+result.atualizados,duplicate_count:result.ignorados,error_count:result.erros,...(b.ai_extraction?{ai_extraction:String(b.ai_extraction).slice(0,3000)}:{})});
+      await db.ImportBatch.update(batch.id,{status:'completed',...(divergencias.length?{notes:JSON.stringify(notas)}:{}),total_records:result.lidos,success_count:result.criados+result.atualizados,duplicate_count:result.ignorados,error_count:result.erros,...(b.ai_extraction?{ai_extraction:String(b.ai_extraction).slice(0,3000)}:{})});
       return Response.json({success:true,resumo:result});
     }
     if(b.acao==='resumo')return Response.json({success:true,resumo:await resumoImportacao(db,batch.id)});

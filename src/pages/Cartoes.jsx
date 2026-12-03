@@ -31,6 +31,7 @@ import consultarLiquidacoes from '@/lib/consultarLiquidacoes';
 import { situacaoFatura } from '@/lib/faturaCarteira';
 import { arquivoDoLote } from '@/lib/papelImportacao';
 import RevisaoObrasFaturas from '@/components/contas-pagar/RevisaoObrasFaturas';
+import LinhasTipoRevisar from '@/components/cartoes/LinhasTipoRevisar';
 import CartoesTotaisDialog from '@/components/cartoes/CartoesTotaisDialog';
 import FiltrosCartoes, { FILTROS_VAZIOS } from '@/components/cartoes/FiltrosCartoes';
 import ComposicaoDRECartoes from '@/components/cartoes/ComposicaoDRECartoes';
@@ -345,6 +346,7 @@ export default function Cartoes() {
 
       {aba === 'revisao' ? <RevisaoHistoricoCartoes mes={selectedMonth} anual={isAnnual} /> : <>
       <RevisaoObrasFaturas faturas={filteredFaturas} onSaved={() => loadData(true)} />
+      <LinhasTipoRevisar onSaved={() => loadData(true)} />
       {/* Resumo do mês */}
       <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 mb-5">
         <button type="button" className="text-left" onClick={() => setDetalheTotal('total')} aria-label="Ver lançamentos de todas as faturas"><GradientCard title="Total Faturas" value={resumoValor(totalMes)} sub={`${resumoFaturas.data?.quantidade ?? '…'} faturas · Ver lançamentos`} icon={CreditCard} gradient="purple" /></button>

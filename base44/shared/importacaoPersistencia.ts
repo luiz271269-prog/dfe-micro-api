@@ -36,7 +36,7 @@ export async function persistirRegistro(base44,batch,r,b) {
     // Despesa nunca recebe natureza por padrão; crédito e pagamento não exigem classificação de compra.
     if(!p.natureza){
       if(p.tipo_linha==='despesa')throw new Error('Despesa de cartão sem natureza definida. Classifique antes de salvar.');
-      Object.assign(p,{natureza:'pessoal',classificacao_origem:'padrao',classificacao_motivo:'Natureza padrão: crédito ou pagamento não exige classificação de compra.'});
+      Object.assign(p,{natureza:'pessoal',classificacao_origem:'padrao',classificacao_motivo:p.tipo_linha==='indefinido'?'Tipo da linha a revisar: natureza provisória até a revisão.':'Natureza padrão: crédito ou pagamento não exige classificação de compra.'});
     } else Object.assign(p,metadadosClassificacaoCartao(r));
   }
   if(tipo==='FaturaCartao'&&!p.conta_cartao_id)throw new Error('Selecione explicitamente o cartão da fatura.');
@@ -75,9 +75,17 @@ export async function persistirRegistro(base44,batch,r,b) {
     if(!/^\d{4}-\d{2}-\d{2}$/.test(p.data||'')||p.data>new Date().toISOString().slice(0,10)||!Number.isFinite(p.valor)||!p.valor||!p.conta_bancaria||/agendad|proje[cç][aã]o|saldo anterior|a vencer/i.test(p.descricao||''))throw new Error('Somente movimentos contabilizados, identificados e não futuros são permitidos.');
     Object.assign(p,ajustarNaturezaImportacao(p).patch);
   }
-  const query=Object.fromEntries(chaves[tipo].filter(k=>p[k]!==undefined&&p[k]!=='').map(k=>[k,p[k]]));
-  if(!Object.keys(query).length)throw new Error('Documento sem identidade para deduplicação.');
-  const ex=await db[tipo].filter(query,{limit:2});
+  let ex;
+  if(tipo==='LancamentoCartao'){
+    // Linhas idênticas (ex.: pedágios em sequência) são transações distintas: a n-ésima ocorrência no arquivo casa com a n-ésima já gravada.
+    const iguais=await db.LancamentoCartao.filter({fatura_id:p.fatura_id,data_lancamento:p.data_lancamento,estabelecimento:p.estabelecimento,valor:p.valor},{limit:100,sort:'created_date'});
+    const n=Math.max(1,Math.floor(Number(p.ocorrencia_fatura)||1));
+    ex={items:iguais.items[n-1]?[iguais.items[n-1]]:[]};
+  } else {
+    const query=Object.fromEntries(chaves[tipo].filter(k=>p[k]!==undefined&&p[k]!=='').map(k=>[k,p[k]]));
+    if(!Object.keys(query).length)throw new Error('Documento sem identidade para deduplicação.');
+    ex=await db[tipo].filter(query,{limit:2});
+  }
   if(ex.items.length>1)return registrarOrigem(db,batch,r,tipo,null,'ignorado',{estado:'revisao',conferencia:'ambiguo',detalhe:'Registros existentes ambíguos; nenhuma alteração aplicada.'});
   const existente=ex.items[0];
   let doc=existente;

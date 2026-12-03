@@ -1,6 +1,6 @@
 // Regras da revisão de classificação na importação de faturas (espelham a validação do servidor).
 export const NATUREZAS = { empresarial: 'Empresarial', pessoal: 'Pessoal', reembolso: 'Reembolso' };
-export const TIPOS_LINHA = { despesa: 'Despesa', credito: 'Crédito / estorno', pagamento: 'Pagamento' };
+export const TIPOS_LINHA = { despesa: 'Despesa', credito: 'Crédito / estorno', pagamento: 'Pagamento', indefinido: 'A revisar' };
 export const ORIGENS_CLASSIFICACAO = {
   manual: 'Escolha manual',
   historico_conferido: 'Histórico conferido',

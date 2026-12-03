@@ -20,7 +20,7 @@ export const CAMPOS_IMPORTACAO = {
   ObraReforma:['data','data_vencimento','descricao','responsavel','tipo','tipo_profissional','local_obra','origem_compra','tipo_compra','etapa_obra','numero_nota','orcamento','valor','fornecedor_cnpj_cpf','natureza'],
   ItemCompra:['fornecedor','fornecedor_id','empresa','numero_nota','data_emissao','descricao_produto','categoria_produto','origem_compra','tipo_compra','quantidade','valor_unitario','valor_total','codigo_produto','data_vencimento'],
   FaturaCartao:['conta_cartao_id','mes_referencia','data_vencimento','valor_total'],
-  LancamentoCartao:['data_lancamento','estabelecimento','categoria','origem_compra','tipo_compra','valor','tipo_linha','natureza','empresa_beneficiada','observacao'],
+  LancamentoCartao:['data_lancamento','estabelecimento','categoria','origem_compra','tipo_compra','valor','tipo_linha','natureza','empresa_beneficiada','observacao','sequencia_fatura','ocorrencia_fatura'],
   LancamentoBancario:['data','descricao','valor','categoria','origem_compra','tipo_compra','saldo_apos','conta_bancaria','detalhe','mes_referencia'],
   RelatorioFaturamento:['mes','ano','mes_nome','saidas','servicos','outros','total','fonte','observacoes']
 };

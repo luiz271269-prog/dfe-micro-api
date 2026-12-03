@@ -16,12 +16,15 @@ export default function LinhaRevisaoFatura({ rec, opcoes, onToggle, onTipoLinha,
   return (
     <tr className={`border-b ${rec.selected ? '' : 'opacity-50'} ${rec.selected && faltas.length ? 'bg-warning/5' : ''}`}>
       <td className="px-3 py-1.5"><input type="checkbox" aria-label="Incluir na importação" checked={rec.selected} onChange={(e) => onToggle(e.target.checked)} /></td>
+      <td className="px-2 py-1.5 tabular-nums text-muted-foreground">{d.sequencia_fatura}</td>
       <td className="px-2 py-1.5"><StatusBadge status={rec.status} /></td>
       <td className="px-2 py-1.5"><CampoSelectFatura label="Tipo da linha" value={d.tipo_linha || 'despesa'} opcoes={TIPOS_LINHA} onChange={onTipoLinha} /></td>
       <td className="px-2 py-1.5 whitespace-nowrap">{formatDate(d.data_lancamento)}</td>
       <td className="px-2 py-1.5 min-w-[200px] max-w-[320px]">
         <div className="break-words leading-tight">{d.estabelecimento}</div>
         {d.descricao && <div className="text-[10px] text-muted-foreground leading-tight">{d.descricao}</div>}
+        {d.ocorrencia_fatura > 1 && <div className="text-[10px] text-muted-foreground leading-tight">Linha repetida nº {d.ocorrencia_fatura} · mantida como transação própria</div>}
+        {d.tipo_linha === 'indefinido' && d.observacao && <div className="text-[10px] font-semibold text-warning leading-tight">{d.observacao}</div>}
       </td>
       <td className="px-2 py-1.5 text-right tabular-nums font-medium whitespace-nowrap">{formatCurrency(d.valor)}</td>
       {campo('Categoria', 'categoria', opcoes.categoria, falta('Categoria') || falta('Categoria genérica'))}

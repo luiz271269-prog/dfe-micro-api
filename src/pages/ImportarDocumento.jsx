@@ -29,7 +29,8 @@ import FaturasDoCartaoSelecionado from '../components/importar/FaturasDoCartaoSe
 import ExtratoValidationCard from '../components/importar/ExtratoValidationCard';
 import FaturaIdentificacaoCard from '../components/importar/FaturaIdentificacaoCard';
 import { identidadeCartao, casarCartoes, cartaoCompativel } from '@/lib/cartaoIdentificacao';
-import { resumirFatura, ordenarLancamentos } from '@/lib/faturaComposicao';
+import { resumirFatura } from '@/lib/faturaComposicao';
+import { normalizarLinhasFatura } from '@/lib/linhasFaturaExtraidas';
 import TabelaRevisaoFatura from '@/components/importar/TabelaRevisaoFatura';
 import useOpcoesClassificacaoFatura from '@/components/importar/useOpcoesClassificacaoFatura';
 import sugerirClassificacaoFatura from '@/components/importar/sugerirClassificacaoFatura';
@@ -119,6 +120,7 @@ export default function ImportarDocumento() {
   const [fileHash, setFileHash] = useState(null);
   const [step, setStep] = useState(1);
   const [dedupRunning, setDedupRunning] = useState(false);
+  const [divergencia, setDivergencia] = useState(null);
   const [faturaAnalise, setFaturaAnalise] = useState(null);
   const [extratoValidacao, setExtratoValidacao] = useState(null);
   const [memoriaRefresh, setMemoriaRefresh] = useState(0);
@@ -267,6 +269,7 @@ export default function ImportarDocumento() {
     setRawText(null);
     setFaturaAnalise(null);
     setExtratoValidacao(null);
+    setDivergencia(null);
     try {
       // 0. Calcular hash SHA-256 do arquivo (cache exato)
       const hashCalculado = await sha256OfFile(file);
@@ -378,35 +381,10 @@ export default function ImportarDocumento() {
           data_vencimento: parsed.fatura?.data_vencimento,
           valor_total: Number(parsed.fatura?.valor_total || 0)
         };
-        const lancsRaw = (parsed.lancamentos || []).map((l) => {
-          const valor = Number(l.valor || 0);
-          const tipoLinha = ['despesa', 'credito', 'pagamento'].includes(l.tipo_linha) ? l.tipo_linha :
-          valor < 0 && /PAGAMENTO|PAGTO/i.test(`${l.estabelecimento || ''} ${l.descricao || ''}`) ? 'pagamento' : 'despesa';
-          return {
-            __type: 'LancamentoCartao',
-            data_lancamento: l.data_lancamento,
-            estabelecimento: l.estabelecimento,
-            descricao: l.descricao,
-            valor,
-            parcela_numero: l.parcela_numero,
-            parcela_total: l.parcela_total,
-            tipo_linha: tipoLinha,
-            natureza: l.natureza,
-            categoria: l.categoria
-          };
-        });
-
-        // Fidelidade: remove duplicatas internas da própria fatura (mesma data + estabelecimento + valor + tipo de linha)
-        const seenInternal = new Set();
-        let dupsInternas = 0;
-        const lancs = [];
-        for (const l of lancsRaw) {
-          const norm = (l.estabelecimento || '').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 30);
-          const key = `${l.data_lancamento}|${norm}|${Math.round((l.valor || 0) * 100)}|${l.tipo_linha}`;
-          if (seenInternal.has(key)) {dupsInternas++;continue;}
-          seenInternal.add(key);
-          lancs.push(l);
-        }
+        // Fidelidade: todas as linhas lidas são mantidas na ordem impressa, inclusive repetidas (pedágios em sequência).
+        const lancs = normalizarLinhasFatura(parsed.lancamentos || []);
+        const dupsInternas = 0;
+        const incertas = lancs.filter((l) => l.tipo_linha === 'indefinido').length;
 
         // Pagamentos não compõem a soma; despesas + créditos precisam fechar com o total impresso.
         const resumo = resumirFatura(lancs, fatData.valor_total);
@@ -417,11 +395,11 @@ export default function ImportarDocumento() {
 
         if (!resumo.ok) {
           showToast(`⚠️ Composição ${formatCurrency(resumo.somaConsiderada)} ≠ total impresso ${formatCurrency(resumo.total)} (dif. ${formatCurrency(resumo.diferenca)})`, 'error');
-        } else if (dupsInternas > 0) {
-          showToast(`🧹 ${dupsInternas} duplicata(s) interna(s) removida(s)`, 'success');
+        } else if (incertas > 0) {
+          showToast(`${incertas} linha(s) com tipo a revisar — serão salvas para revisão.`, 'success');
         }
 
-        items = [fatData, ...ordenarLancamentos(lancs)];
+        items = [fatData, ...lancs];
       } else if (selectedType === 'relatorio_vendas_detalhado') {
         // Caso especial: 2 entidades — NotaFiscal + TituloCobranca
         const notas = (parsed.notas || []).map((n) => ({
@@ -458,10 +436,9 @@ export default function ImportarDocumento() {
         const fats = items.filter((i) => i.__type === 'FaturaCartao');
         const lancs = items.filter((i) => i.__type === 'LancamentoCartao');
 
-        const [dedupFats, dedupLancs] = await Promise.all([
-        deduplicateRecords(fats, 'FaturaCartao'),
-        deduplicateRecords(lancs, 'LancamentoCartao')]
-        );
+        // Lançamentos não são deduplicados por data+estabelecimento+valor: a reimportação é casada no servidor pela ocorrência.
+        const dedupFats = await deduplicateRecords(fats, 'FaturaCartao');
+        const dedupLancs = lancs.map((data) => ({ data, selected: true, status: 'novo' }));
 
         enriched = [...dedupFats, ...dedupLancs];
       } else if (selectedType === 'relatorio_vendas_detalhado') {
@@ -535,12 +512,15 @@ export default function ImportarDocumento() {
       const cartaoFatura=records.find(r=>r.data.__type==='FaturaCartao')?.data.conta_cartao_id;
       if(!cartaoFatura)return showToast('Selecione o cartão desta fatura antes de salvar.','error');
       if(faturaAnalise&&!cartaoCompativel(faturaAnalise.casamento,cartaoFatura))return showToast('O cartão selecionado não é o cartão identificado no arquivo. Escolha o cartão correto.','error');
+      const fat=records.find(r=>r.data.__type==='FaturaCartao')?.data;
+      const res=resumirFatura(records.filter(r=>r.selected&&r.data.__type==='LancamentoCartao').map(r=>r.data),fat?.valor_total);
+      if(!res.ok&&divergencia?.diferenca!==res.diferenca)return showToast(`Soma extraída difere do total impresso em ${formatCurrency(res.diferenca)}. Revise as linhas ou confirme a divergência antes de salvar.`,'error');
     }
     if(!records.some(r=>r.selected))return showToast('Selecione registros para salvar.','error');
     if(pendentesFatura>0)return showToast(`${pendentesFatura} lançamento(s) ainda sem classificação completa. Preencha os campos marcados antes de salvar.`,'error');
     setSaving(true);
     try{
-      const result=await salvarImportacao({tipo:selectedType,records,file,fileUri,fileHash,identificacao,empresa:empresaFonte,rawText,cartaoIdentificado:faturaAnalise?.identidade,onProgress:setSaveProgress});
+      const result=await salvarImportacao({tipo:selectedType,records,file,fileUri,fileHash,identificacao,empresa:empresaFonte,rawText,cartaoIdentificado:faturaAnalise?.identidade,divergenciaConfirmada:divergencia,onProgress:setSaveProgress});
       setLoteResultado(result.batch);setStep(4);
       showToast(result.buscaErro?`Arquivo salvo, mas a busca precisa ser refeita: ${result.buscaErro}`:'Arquivo persistido sem baixas. Revise a conferência e autorize cada proposta.',result.buscaErro?'error':'success');
       loadHistory();queryClient.invalidateQueries();window.dispatchEvent(new Event('neuralfinRefresh'));
@@ -558,6 +538,7 @@ export default function ImportarDocumento() {
     setRecords([]);setRawText(null);setStep(1);
     setFaturaAnalise(null);
     setExtratoValidacao(null);
+    setDivergencia(null);
   }
 
   const selectedCount = records.filter((r) => r.selected).length;
@@ -835,7 +816,7 @@ export default function ImportarDocumento() {
           {selectedType === 'relatorio_vendas_detalhado' ?
         <TabelaRevisaoVendasDetalhado records={records} setRecords={setRecords} /> :
         selectedType === 'fatura_cartao' && !releitura ?
-        <TabelaRevisaoFatura records={records} setRecords={setRecords} opcoes={opcoesFatura} /> :
+        <TabelaRevisaoFatura records={records} setRecords={setRecords} opcoes={opcoesFatura} confirmacao={divergencia} onConfirmacao={setDivergencia} /> :
 
         <div className="bg-card rounded-xl border overflow-hidden">
               <div className="overflow-x-auto">

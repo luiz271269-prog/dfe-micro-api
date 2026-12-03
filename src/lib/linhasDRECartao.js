@@ -9,7 +9,7 @@ export function linhaDRECartao(l) {
   const texto = norm(`${l.estabelecimento || ''} ${l.observacao || ''}`);
   if (l.tipo_linha === 'pagamento' || (l.valor || 0) < 0 || l.observacao?.includes('Não faz parte')
     || /pagamento.*fatura|pgto.*fatura|pagto.*fatura|credito.*pagamento/.test(texto)) return 'fora';
-  if (!tipoGastoValido(l.tipo_compra)) return 'pendente';
+  if (l.tipo_linha === 'indefinido' || !tipoGastoValido(l.tipo_compra)) return 'pendente';
   if (l.tipo_compra === 'impostos') return /\bdas\b|simples nacional/.test(norm(`${l.estabelecimento || ''} ${l.categoria || ''}`)) ? 'das' : 'outros_tributos';
   return POR_TIPO[l.tipo_compra] || 'fora';
 }
