@@ -25,7 +25,7 @@ export default function useCadastroClassificacaoAdmin() {
     const atuais = new Map((cadastro.data || []).map(item => [item.id, item]));
     const alteracoes = drafts.filter(item => JSON.stringify(item) !== JSON.stringify(atuais.get(item.id)));
     if (!alteracoes.length) return;
-    await base44.entities.CadastroClassificacao.bulkUpdate(alteracoes.map(item => ({ id: item.id, rotulo: item.rotulo, natureza_vinculada: item.naturezas_vinculadas?.[0] || '', naturezas_vinculadas: item.naturezas_vinculadas || [], centros_custo_vinculados: item.centros_custo_vinculados || [], ativo: item.ativo })));
+    await base44.entities.CadastroClassificacao.bulkUpdate(alteracoes.map(item => ({ id: item.id, rotulo: item.rotulo, natureza_vinculada: item.naturezas_vinculadas?.[0] || '', naturezas_vinculadas: item.naturezas_vinculadas || [], centros_custo_vinculados: item.centros_custo_vinculados || [], ativo: item.ativo, ordem: Number(item.ordem || 0) })));
     await auditar(alteracoes.map(item => ({ id: item.id, antes: atuais.get(item.id), depois: item })), `plano-lote-${Date.now()}`);
     await queryClient.invalidateQueries({ queryKey: ['cadastro-classificacao'] });
   }
@@ -34,7 +34,7 @@ export default function useCadastroClassificacaoAdmin() {
     const atuais = cadastro.data || [];
     const mapa = new Map(atuais.map(item => [`${item.eixo}|${item.chave}`, item]));
     const definicoes = [...NATUREZAS_PLANO, ...CONTAS_PLANO];
-    const atualizar = definicoes.filter(item => mapa.has(`${item.eixo}|${item.chave}`)).map(item => ({ id: mapa.get(`${item.eixo}|${item.chave}`).id, ...item }));
+    const atualizar = definicoes.filter(item => mapa.has(`${item.eixo}|${item.chave}`)).map(item => { const atual = mapa.get(`${item.eixo}|${item.chave}`); return { id: atual.id, ...item, rotulo: atual.rotulo, ordem: atual.ordem }; }); // preserva nome e grupo definidos pelo usuário
     const criar = definicoes.filter(item => !mapa.has(`${item.eixo}|${item.chave}`)).map(item => ({ ...item, ativo: true, perfis_permitidos: ['admin', 'user'], naturezas_vinculadas: item.naturezas_vinculadas || [], centros_custo_vinculados: item.centros_custo_vinculados || [] }));
     if (atualizar.length) await base44.entities.CadastroClassificacao.bulkUpdate(atualizar);
     const criados = criar.length ? await base44.entities.CadastroClassificacao.bulkCreate(criar) : [];

@@ -8,9 +8,10 @@
       "enum": [
         "origem",
         "tipo",
-        "categoria"
+        "categoria",
+        "grupo"
       ],
-      "title": "Eixo"
+      "title": "Eixo (grupo = grupo do plano de contas; ordem \u00e9 o n\u00famero do grupo)"
     },
     "chave": {
       "type": "string",

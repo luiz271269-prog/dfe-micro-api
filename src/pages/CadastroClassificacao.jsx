@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { RefreshCw } from 'lucide-react';
 import PageHeader from '@/components/shared/PageHeader';
 import { Button } from '@/components/ui/button';
-import CadastroNovoItem from '@/components/classificacao/CadastroNovoItem';
+import { gruposDoPlano } from '@/lib/planoContasGrupos';
 import PlanoContasTable from '@/components/classificacao/PlanoContasTable';
 import useCadastroClassificacaoAdmin from '@/hooks/useCadastroClassificacaoAdmin';
 
@@ -22,7 +22,6 @@ export default function CadastroClassificacao() {
     <PageHeader title="Cadastro de Classificação" subtitle="Plano de contas hierárquico com naturezas econômicas e centros de custo vinculados."><Button onClick={sincronizar} disabled={syncing} variant="outline"><RefreshCw className={syncing ? 'animate-spin' : ''} />{syncing ? 'Sincronizando…' : 'Sincronizar plano'}</Button></PageHeader>
     {error && <div role="alert" className="rounded-lg bg-destructive/10 p-3 text-sm text-destructive">{error}</div>}
     {mensagem && <div className="rounded-lg bg-success/10 p-3 text-sm text-success">{mensagem}</div>}
-    <CadastroNovoItem eixo="categoria" tipos={tipos} centros={centros} onSave={dados => executar(() => salvar(dados))} />
-    <PlanoContasTable itens={contas} tipos={tipos} centros={centros} onSave={dados => executar(() => salvarLote(dados))} />
+    <PlanoContasTable itens={contas} grupos={gruposDoPlano(itens)} tipos={tipos} centros={centros} onSave={dados => executar(() => salvarLote(dados))} onCriar={dados => executar(() => salvar(dados))} />
   </div>;
 }
