@@ -505,7 +505,7 @@ export default function ImportarDocumento() {
   }
 
   async function confirmSave() {
-    const erroLeitura=validarLeituraImportacao(selectedType,records);
+    const erroLeitura=validarLeituraImportacao(selectedType,records,{conferirTotal:false});
     if(erroLeitura)return showToast(erroLeitura,'error');
     if(selectedType==='extrato_bancario'&&extratoValidacao&&!extratoValidacao.ok)return showToast('Corrija a sequência de saldos antes de salvar.','error');
     if(selectedType==='fatura_cartao'){
