@@ -66,7 +66,35 @@
     },
     "valor_total": {
       "type": "number",
-      "title": "Valor Total"
+      "title": "Valor Total (R$)"
+    },
+    "moeda_original": {
+      "type": "string",
+      "enum": [
+        "BRL",
+        "USD",
+        "PYG"
+      ],
+      "enumColors": [
+        "gray",
+        "green",
+        "purple"
+      ],
+      "default": "BRL",
+      "title": "Moeda do pedido"
+    },
+    "valor_original": {
+      "type": "number",
+      "title": "Valor do pedido na moeda original"
+    },
+    "taxa_cambio": {
+      "type": "number",
+      "title": "C\u00e2mbio do dia do pagamento (informado manualmente)"
+    },
+    "cambio_informado_em": {
+      "type": "string",
+      "format": "date-time",
+      "title": "Quando o c\u00e2mbio foi informado"
     },
     "codigo_produto": {
       "type": "string",

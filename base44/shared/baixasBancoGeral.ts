@@ -21,7 +21,7 @@ export async function baixarBancoGeral(db,body) {
       if(tipo==='FolhaPagamento'&&(!r.funcionario_id||!r.funcionario_nome))throw new Error('Folha sem identidade completa. Revise na origem.');
       const empresa=tipo==='FaturaCartao'?(await db.ContaCartao.get(r.conta_cartao_id)).empresa_vinculada:r.empresa;
       if(empresaExtrato(l)&&empresa&&empresaExtrato(l)!==empresa)throw new Error('Empresa incompatível com o débito.');
-      const natureza=TIPO_POR_ENTIDADE[tipo];if(natureza&&l.tipo_compra&&l.tipo_compra!==natureza)throw new Error('Natureza econômica incompatível com a obrigação.');
+      const natureza=TIPO_POR_ENTIDADE[tipo];const saqueCompra=body.permitir_saque_compra===true&&tipo==='ItemCompra'&&/\bSAQUE\b/i.test(l.descricao||'');if(natureza&&l.tipo_compra&&l.tipo_compra!==natureza&&!saqueCompra)throw new Error('Natureza econômica incompatível com a obrigação.');
       if(vs.some(v=>TIPO_POR_ENTIDADE[v.entidade_tipo]&&natureza&&TIPO_POR_ENTIDADE[v.entidade_tipo]!==natureza))throw new Error('Débito já pertence a outro módulo.');
       if(soma(vs)+valor>Math.abs(l.valor)+0.001||soma(vd)+valor>totalBaixa(tipo,r)+0.001)throw new Error('Alocação superior ao saldo do débito ou da obrigação.');
     }

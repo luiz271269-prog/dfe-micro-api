@@ -2,7 +2,7 @@ import {
   LayoutDashboard, Landmark, FileText, Receipt, ShoppingCart,
   Hammer, CreditCard, DollarSign, Users, BarChart3, CloudUpload, Map,
   Scale, Package, GitCompare, FolderOpen, Target, Repeat, Bot, FileCode,
-  Calculator, Activity, Link2, ShieldCheck, Wallet, FolderSync, CircleDollarSign, PieChart, Tags
+  Calculator, Activity, Link2, ShieldCheck, Wallet, FolderSync, CircleDollarSign, PieChart, Tags, Banknote
 } from 'lucide-react';
 
 // Menu agrupado pela lógica dos fluxos (espelha o Diagnóstico de Fluxos)
@@ -68,6 +68,7 @@ export const navGroups = [
     items: [
       { path: '/revisao', label: 'Revisão Global', icon: ShieldCheck },
       { path: '/conciliacao', label: 'Conciliação Mensal', icon: Scale },
+      { path: '/conciliacao-saques', label: 'Saques × Pedidos', icon: Banknote },
       { path: '/conciliacao360', label: 'Conciliação 360°', icon: Target },
       { path: '/diagnostico-conciliacao', label: 'Diagnóstico de Fluxos', icon: Activity },
       { path: '/cobertura-conciliacao', label: 'Cobertura Conciliação', icon: Link2 },

@@ -77,6 +77,11 @@
       "default": 0,
       "title": "Cache: soma dos valor_alocado dos v\u00ednculos (R$)"
     },
+    "diferenca_cambio": {
+      "type": "number",
+      "default": 0,
+      "title": "Saque \u00d7 pedidos em moeda estrangeira: diferen\u00e7a de c\u00e2mbio (R$), fora da sobra sem compra"
+    },
     "comprovante_drive_url": {
       "type": "string",
       "title": "Link do comprovante no Google Drive"

@@ -48,6 +48,7 @@ import PedidoCentralDetalhe from './pages/PedidoCentralDetalhe';
 import OAuthConsent from '@/pages/OAuthConsent';
 import Baixas from '@/pages/Baixas';
 import RevisaoGlobal from '@/pages/RevisaoGlobal';
+import ConciliacaoSaques from '@/pages/ConciliacaoSaques';
 
 const AuthenticatedApp = () => {
   const { isLoadingAuth, isLoadingPublicSettings, authError, navigateToLogin } = useAuth();
@@ -103,6 +104,7 @@ const AuthenticatedApp = () => {
         <Route path="/contas-a-pagar" element={<ContasAPagar />} />
         <Route path="/baixas" element={<Baixas />} />
         <Route path="/revisao" element={<RevisaoGlobal />} />
+        <Route path="/conciliacao-saques" element={<ConciliacaoSaques />} />
         <Route path="/controle-produtos" element={<ControleProdutos />} />
         <Route path="/analise-nfe" element={<AnaliseNFe />} />
         <Route path="/dre-tributario" element={<DRETributario />} />

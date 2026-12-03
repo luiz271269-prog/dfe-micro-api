@@ -43,6 +43,17 @@ const APLICACAO_RE = /APLIC\.?\s*FINANC|RESGATE|RESG\.?\s*APLIC/i;
 const TARIFA_RE = /\bTARIFA|\bIOF\b/i;
 const AMORTIZACAO_RE = /AMORTIZ/i; // principal de empréstimo nunca é despesa
 
+const SAQUE_RE = /\bSAQUE\b/i;
+
+function classeSemVinculo(l) {
+  if (APLICACAO_RE.test(l.descricao || '')) return ['aplicacao', l.valor < 0 ? 'aplicacao' : 'resgate'];
+  if (l.valor < 0 && !AMORTIZACAO_RE.test(l.descricao || '') && (l.categoria === 'tarifas' || TARIFA_RE.test(l.descricao || ''))) return ['pagamento_operacional', 'despesas'];
+  if (l.valor < 0 && l.origem_compra === 'pessoal') return ['retirada', 'pessoal'];
+  if (l.valor < 0 && TIPO_COMPRA_PARA_CLASSE[l.tipo_compra]) return TIPO_COMPRA_PARA_CLASSE[l.tipo_compra];
+  if (CATEGORIA_PARA_CLASSE[l.categoria]) return CATEGORIA_PARA_CLASSE[l.categoria];
+  return ['nao_classificado', l.categoria || 'sem_categoria'];
+}
+
 function classeDaObra(obra) {
   // decisão 12: sem natureza → investimento
   return obra?.natureza === 'manutencao' ? ['pagamento_operacional', 'despesas'] : ['investimento', 'obras'];
@@ -70,9 +81,21 @@ export function normalizarCaixa(dados, perimetro, hoje) {
   return dados.LancamentoBancario
     .filter((l) => l.data && l.data <= hoje)
     .filter((l) => perimetro === 'grupo' || perimetroDaConta(l.conta_bancaria) === perimetro)
-    .map((l) => {
+    .flatMap((l) => {
       let classe, sub;
       const vinc = vinculosPorLanc.get(l.id);
+      // Saque pago a pedidos (forma dinheiro): rateio — parte casada vira compras, câmbio fica separado, sobra mantém a classificação do saque
+      if (l.valor < 0 && SAQUE_RE.test(l.descricao || '') && vinc?.length && vinc.every((v) => v.entidade_tipo === 'ItemCompra')) {
+        const empresa_perimetro = perimetroDaConta(l.conta_bancaria);
+        const total = Math.abs(l.valor);
+        const alocado = Math.min(total, vinc.reduce((s, v) => s + Number(v.valor_alocado || 0), 0));
+        const cambio = Math.min(total - alocado, Number(l.diferenca_cambio || 0));
+        const resto = Math.round((total - alocado - cambio) * 100) / 100;
+        const linhas = [{ ...l, valor: -alocado, classe: 'pagamento_operacional', sub: 'compras', empresa_perimetro }];
+        if (cambio > 0.009) linhas.push({ ...l, id: `${l.id}:cambio`, valor: -cambio, classe: 'financeiro', sub: 'diferenca_cambio', empresa_perimetro });
+        if (resto > 0.009) { const [c, s] = classeSemVinculo(l); linhas.push({ ...l, id: `${l.id}:sobra`, valor: -resto, classe: c, sub: s, empresa_perimetro }); }
+        return linhas;
+      }
       if (neutralizados.has(l.id)) { [classe, sub] = ['transferencia_neutralizada', 'transferencia']; }
       else if (vinc?.length) {
         // Cada débito bancário entra uma vez. A fatura prevalece sobre vínculos legados dos componentes.
@@ -80,12 +103,7 @@ export function normalizarCaixa(dados, perimetro, hoje) {
         if (v.entidade_tipo === 'ObraReforma') [classe, sub] = classeDaObra(obras.get(v.entidade_id));
         else if (v.entidade_tipo === 'Tributo') [classe, sub] = ['pagamento_operacional', tributos.get(v.entidade_id)?.tipo === 'DAS' ? 'das' : 'tributos'];
         else [classe, sub] = VINCULO_PARA_CLASSE[v.entidade_tipo] || ['nao_classificado', 'sem_regra'];
-      } else if (APLICACAO_RE.test(l.descricao || '')) { [classe, sub] = ['aplicacao', l.valor < 0 ? 'aplicacao' : 'resgate']; }
-      else if (l.valor < 0 && !AMORTIZACAO_RE.test(l.descricao || '') && (l.categoria === 'tarifas' || TARIFA_RE.test(l.descricao || ''))) { [classe, sub] = ['pagamento_operacional', 'despesas']; }
-      else if (l.valor < 0 && l.origem_compra === 'pessoal') { [classe, sub] = ['retirada', 'pessoal']; }
-      else if (l.valor < 0 && TIPO_COMPRA_PARA_CLASSE[l.tipo_compra]) { [classe, sub] = TIPO_COMPRA_PARA_CLASSE[l.tipo_compra]; }
-      else if (CATEGORIA_PARA_CLASSE[l.categoria]) { [classe, sub] = CATEGORIA_PARA_CLASSE[l.categoria]; }
-      else { [classe, sub] = ['nao_classificado', l.categoria || 'sem_categoria']; }
+      } else { [classe, sub] = classeSemVinculo(l); }
       // crédito classificado como pagamento é inconsistente → financeiro (estorno) — decisão 13
       if (l.valor > 0 && classe === 'pagamento_operacional') { classe = 'financeiro'; sub = 'estorno'; }
       return { ...l, classe, sub, empresa_perimetro: perimetroDaConta(l.conta_bancaria) };
