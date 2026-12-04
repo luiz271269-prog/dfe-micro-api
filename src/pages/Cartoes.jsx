@@ -165,12 +165,12 @@ export default function Cartoes() {
     // Classificação feita nesta tela já foi aplicada localmente: não recarrega tudo do servidor.
     const debouncedLoad = (e) => {
       if (e?.detail?.classificacao) return;
-      if (e?.type === 'update' && e.id) pendentes.add(e.id); else forcar = true;
+      if (e?.type === 'update' && e.id) pendentes.add(e.id);else forcar = true;
       if (timer) clearTimeout(timer);
       timer = setTimeout(() => {
         // O aviso do servidor pode chegar antes da resposta do salvamento; por isso a checagem é feita aqui.
         const soClassificacao = !forcar && [...pendentes].every((id) => Date.now() - (classificados.current.get(id) || 0) < 15000);
-        pendentes.clear(); forcar = false;
+        pendentes.clear();forcar = false;
         if (!soClassificacao) loadData(true);
       }, 3000);
     };
@@ -205,7 +205,7 @@ export default function Cartoes() {
 
   const monthTotals = useMemo(() => {
     const t = {};
-    ALL_MONTHS.forEach((m) => { t[m] = 0; });
+    ALL_MONTHS.forEach((m) => {t[m] = 0;});
     faturas.forEach((f) => {
       const m = mesVencimento(f);
       if (m) t[m] = (t[m] || 0) + (f.valor_total || 0);
@@ -318,7 +318,7 @@ export default function Cartoes() {
   const totalMes = resumoFaturas.data?.total ?? null;
   const totalPagoMes = resumoFaturas.data?.pago ?? null;
   const saldoFaturas = resumoFaturas.data?.saldo ?? null;
-  const resumoValor = valor => valor == null ? (resumoFaturas.isError ? 'Indisponível' : 'Consultando...') : formatCurrency(valor);
+  const resumoValor = (valor) => valor == null ? resumoFaturas.isError ? 'Indisponível' : 'Consultando...' : formatCurrency(valor);
 
   return (
     <div className="lg:px-6 lg:py-6 max-w-[1600px] mx-auto px-4 py-1">
@@ -333,7 +333,7 @@ export default function Cartoes() {
         
         <DeduplicarCartoesButton onDone={loadData} />
         <ReparoCartoesButton onComplete={loadData} />
-        <BaixaManualButton registros={filteredFaturas.map(f=>({tipo:'FaturaCartao',id:f.id,descricao:`Fatura ${f.mes_referencia} · ${formatCurrency(f.valor_total)}`}))} onSaved={()=>loadData(true)}>Baixar / conciliar</BaixaManualButton>
+        <BaixaManualButton registros={filteredFaturas.map((f) => ({ tipo: 'FaturaCartao', id: f.id, descricao: `Fatura ${f.mes_referencia} · ${formatCurrency(f.valor_total)}` }))} onSaved={() => loadData(true)}>Baixar / conciliar</BaixaManualButton>
         <Button onClick={() => setShowFaturaForm(true)} className="gap-2"><Plus className="w-4 h-4" /> Nova Fatura</Button>
       </PageHeader>
 
@@ -355,9 +355,9 @@ export default function Cartoes() {
         <button type="button" className="text-left" onClick={() => setDetalheTotal('ativos')} aria-label="Ver lançamentos dos cartões ativos"><GradientCard title="Cartões Ativos" value={cartoes.filter((c) => c.is_ativo).length} sub={`${cartoes.length} cadastrados · Ver lançamentos`} icon={CreditCard} gradient="blue" /></button>
       </div>
 
-      <p className="mb-5 text-xs text-muted-foreground">Clique nos totais para investigar e comparar lançamentos e documentos. Abra uma fatura no calendário para editar e acessar as ações de pagamento. Documento vinculado identifica a compra ou despesa; não significa que a fatura foi paga. O calendário é controlado pelo mês de vencimento: cada fatura aparece na sua própria data, mesmo quando o mês de referência é diferente.</p>
+      <p className="mb-5 text-xs text-muted-foreground hidden">Clique nos totais para investigar e comparar lançamentos e documentos. Abra uma fatura no calendário para editar e acessar as ações de pagamento. Documento vinculado identifica a compra ou despesa; não significa que a fatura foi paga. O calendário é controlado pelo mês de vencimento: cada fatura aparece na sua própria data, mesmo quando o mês de referência é diferente.</p>
 
-      {detalheTotal && <CartoesTotaisDialog key={`${detalheTotal}-${selectedMonth}-${isAnnual}`} modo={detalheTotal} mes={selectedMonth} anual={isAnnual} fechar={() => setDetalheTotal(null)}/>}
+      {detalheTotal && <CartoesTotaisDialog key={`${detalheTotal}-${selectedMonth}-${isAnnual}`} modo={detalheTotal} mes={selectedMonth} anual={isAnnual} fechar={() => setDetalheTotal(null)} />}
 
       <FiltrosCartoes filtros={filtros} onChange={setFiltros} cartoes={cartoes} filtradas={filteredFaturas.length} total={faturasDoMes.length} dre={filtroDRE} onDre={setFiltroDRE} />
 
@@ -368,32 +368,32 @@ export default function Cartoes() {
         </p>
         {tilesCalendario.length === 0 &&
           <p className="text-sm text-muted-foreground py-2">{filtrosAtivos ? 'Nenhuma fatura corresponde aos filtros.' : 'Nenhuma fatura neste período.'}</p>
-        }
+          }
         <div className="flex flex-wrap gap-3 items-start">
           {tilesCalendario.map(({ cartao: c, fatura: f }) => {
-            const arquivo = f ? getFaturaArquivo(f) : null;
-            const faturasCount = filteredFaturas.filter((x) => c.ids.includes(x.conta_cartao_id)).length;
-            const aberto = expandedCard === c.id && (f ? expandedFatura === f.id : !expandedFatura);
-            return (
-              <CartaoCalendarioCard
-                key={f ? f.id : c.id}
-                cartao={c}
-                fatura={f}
-                arquivo={arquivo}
-                semFaturaTexto={isAnnual ? `Sem fatura em ${selectedMonth.slice(0, 4)}` : `Sem fatura em ${selectedMonth}`}
-                faturasCount={faturasCount}
-                isExpanded={aberto}
-                onToggle={() => {
-                  if (aberto) {
-                    setExpandedCard(null);
-                    setExpandedFatura(null);
-                  } else {
-                    setExpandedCard(c.id);
-                    setExpandedFatura(f ? f.id : null);
-                  }
-                }}
-                onViewFile={abrirArquivo} />);
-          })}
+              const arquivo = f ? getFaturaArquivo(f) : null;
+              const faturasCount = filteredFaturas.filter((x) => c.ids.includes(x.conta_cartao_id)).length;
+              const aberto = expandedCard === c.id && (f ? expandedFatura === f.id : !expandedFatura);
+              return (
+                <CartaoCalendarioCard
+                  key={f ? f.id : c.id}
+                  cartao={c}
+                  fatura={f}
+                  arquivo={arquivo}
+                  semFaturaTexto={isAnnual ? `Sem fatura em ${selectedMonth.slice(0, 4)}` : `Sem fatura em ${selectedMonth}`}
+                  faturasCount={faturasCount}
+                  isExpanded={aberto}
+                  onToggle={() => {
+                    if (aberto) {
+                      setExpandedCard(null);
+                      setExpandedFatura(null);
+                    } else {
+                      setExpandedCard(c.id);
+                      setExpandedFatura(f ? f.id : null);
+                    }
+                  }}
+                  onViewFile={abrirArquivo} />);
+            })}
         </div>
       </div>
 
@@ -401,26 +401,26 @@ export default function Cartoes() {
 
       {/* Conciliação */}
       {filteredFaturas.length > 0 &&
-      <ConciliacaoCartoes
-        lancamentos={lancamentosFiltrados}
-        selectedMonth={selectedMonth}
-        isAnnual={isAnnual}
-        totalFaturas={totalMes} />
+        <ConciliacaoCartoes
+          lancamentos={lancamentosFiltrados}
+          selectedMonth={selectedMonth}
+          isAnnual={isAnnual}
+          totalFaturas={totalMes} />
 
-      }
+        }
 
       {filteredFaturas.length > 0 &&
-      <ComposicaoDRECartoes mes={selectedMonth} isAnnual={isAnnual} lancamentos={lancamentosFiltrados}
+        <ComposicaoDRECartoes mes={selectedMonth} isAnnual={isAnnual} lancamentos={lancamentosFiltrados}
         filtroDRE={filtroDRE} onFiltroDRE={setFiltroDRE} onReload={() => loadData(true)} onPatch={patchLancamento} />
-      }
+        }
 
       {/* Painel expandido — largura total na quebra abaixo */}
       {expandedCard && (() => {
-        const c = cartoesAgrupados.find((x) => x.id === expandedCard);
-        if (!c) return null;
-        const cardFaturas = getCardFaturas(c.ids);
-        return (
-          <BaixasSelecao registros={cardFaturas.map(f=>({tipo:'FaturaCartao',id:f.id,descricao:`${c.nome} · ${f.mes_referencia}`}))} onSaved={()=>loadData(true)}>
+          const c = cartoesAgrupados.find((x) => x.id === expandedCard);
+          if (!c) return null;
+          const cardFaturas = getCardFaturas(c.ids);
+          return (
+            <BaixasSelecao registros={cardFaturas.map((f) => ({ tipo: 'FaturaCartao', id: f.id, descricao: `${c.nome} · ${f.mes_referencia}` }))} onSaved={() => loadData(true)}>
           <div className="mt-4 bg-card rounded-xl border overflow-hidden">
             <div className="px-4 py-2.5 border-b bg-muted/20 flex items-center justify-between gap-3 flex-wrap">
               <div className="flex items-center gap-2 min-w-0">
@@ -429,55 +429,55 @@ export default function Cartoes() {
                 <span className="text-[10px] text-muted-foreground truncate">{c.bandeira} · dia {c.dia_vencimento} · {c.conta_bancaria_pagamento}</span>
               </div>
               <button
-                onClick={() => {setExpandedCard(null);setExpandedFatura(null);}}
-                className="text-xs text-muted-foreground hover:text-foreground px-2 py-1 rounded hover:bg-muted">
+                    onClick={() => {setExpandedCard(null);setExpandedFatura(null);}}
+                    className="text-xs text-muted-foreground hover:text-foreground px-2 py-1 rounded hover:bg-muted">
                 
                 Fechar ✕
               </button>
             </div>
             <div className="bg-muted/10">
               {cardFaturas.length === 0 ?
-              <p className="px-6 py-4 text-sm text-muted-foreground">Nenhuma fatura cadastrada</p> :
+                  <p className="px-6 py-4 text-sm text-muted-foreground">Nenhuma fatura cadastrada</p> :
 
-              cardFaturas.map((fat) => {
-                const fatLancs = getFaturaLancamentos(fat.id);
-                const isFatExpanded = expandedFatura === fat.id;
-                const pagamentos = fatLancs.filter((l) => isPagamentoFatura(l));
-                const validos = fatLancs.filter((l) => !l.observacao?.includes('Não faz parte') && !isPagamentoFatura(l));
-                const despesasParaTabela = fatLancs.filter((l) => !isPagamentoFatura(l));
-                const totalEmp = validos.filter((l) => l.natureza === 'empresarial').reduce((s, l) => s + (l.valor || 0), 0);
-                const totalPes = validos.filter((l) => l.natureza === 'pessoal').reduce((s, l) => s + (l.valor || 0), 0);
-                const totalPagamentos = pagamentos.reduce((s, l) => s + (l.valor || 0), 0);
-                // Total devido não é recalculado pela lista de composição.
-                const totalFaturaReal = Number(fat.valor_total || 0);
-                const liquidacao = situacaoFatura(fat);
+                  cardFaturas.map((fat) => {
+                    const fatLancs = getFaturaLancamentos(fat.id);
+                    const isFatExpanded = expandedFatura === fat.id;
+                    const pagamentos = fatLancs.filter((l) => isPagamentoFatura(l));
+                    const validos = fatLancs.filter((l) => !l.observacao?.includes('Não faz parte') && !isPagamentoFatura(l));
+                    const despesasParaTabela = fatLancs.filter((l) => !isPagamentoFatura(l));
+                    const totalEmp = validos.filter((l) => l.natureza === 'empresarial').reduce((s, l) => s + (l.valor || 0), 0);
+                    const totalPes = validos.filter((l) => l.natureza === 'pessoal').reduce((s, l) => s + (l.valor || 0), 0);
+                    const totalPagamentos = pagamentos.reduce((s, l) => s + (l.valor || 0), 0);
+                    // Total devido não é recalculado pela lista de composição.
+                    const totalFaturaReal = Number(fat.valor_total || 0);
+                    const liquidacao = situacaoFatura(fat);
 
-                return (
-                  <div key={fat.id} className="border-b last:border-b-0">
+                    return (
+                      <div key={fat.id} className="border-b last:border-b-0">
                       <div
-                        role="button"
-                        tabIndex={0}
-                        onClick={() => setExpandedFatura(isFatExpanded ? null : fat.id)}
-                        onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); setExpandedFatura(isFatExpanded ? null : fat.id); } }}
-                        className="w-full flex items-center gap-2 px-3 py-1.5 hover:bg-muted/40 text-left transition-colors cursor-pointer">
+                          role="button"
+                          tabIndex={0}
+                          onClick={() => setExpandedFatura(isFatExpanded ? null : fat.id)}
+                          onKeyDown={(e) => {if (e.key === 'Enter' || e.key === ' ') {e.preventDefault();setExpandedFatura(isFatExpanded ? null : fat.id);}}}
+                          className="w-full flex items-center gap-2 px-3 py-1.5 hover:bg-muted/40 text-left transition-colors cursor-pointer">
                         <div className="flex-1 flex items-center gap-1.5 flex-wrap">
                           <span className="text-xs font-semibold">{fat.mes_referencia}</span>
                           <span className="text-[10px] font-semibold text-muted-foreground">{liquidacao.liquidacao} · {liquidacao.temporal}{liquidacao.inconsistencia_historica ? ' · Revisar histórico' : ''}</span>
                           <span className="text-[10px] text-muted-foreground">Venc. {formatDate(fat.data_vencimento)}</span>
                           {fatLancs.length > 0 && <span className="text-[10px] text-muted-foreground">{fatLancs.length} lanç.</span>}
                           {(() => {
-                          const arq = getFaturaArquivo(fat);
-                          if (!arq) return null;
-                          return (
-                            <button
-                              type="button"
-                              onClick={(e) => {e.stopPropagation();abrirArquivo(arq, `${c.nome} — ${fat.mes_referencia}`);}}
-                              className="inline-flex items-center gap-1 text-[10px] font-semibold px-2 py-0.5 rounded-full bg-blue-100 text-blue-700 hover:bg-blue-200 transition-colors"
-                              title="Ver fatura original importada">
+                              const arq = getFaturaArquivo(fat);
+                              if (!arq) return null;
+                              return (
+                                <button
+                                  type="button"
+                                  onClick={(e) => {e.stopPropagation();abrirArquivo(arq, `${c.nome} — ${fat.mes_referencia}`);}}
+                                  className="inline-flex items-center gap-1 text-[10px] font-semibold px-2 py-0.5 rounded-full bg-blue-100 text-blue-700 hover:bg-blue-200 transition-colors"
+                                  title="Ver fatura original importada">
                                 <FileImage className="w-3 h-3" /> Ver original
                               </button>);
 
-                        })()}
+                            })()}
                           <ReanalisarFaturaButton faturaId={fat.id} titulo={`${c.nome} — ${fat.mes_referencia}`} />
                         </div>
                         <div className="text-right">
@@ -488,16 +488,16 @@ export default function Cartoes() {
                       </div>
 
                       {isFatExpanded &&
-                    <div className="px-3 pb-3 bg-background">
+                        <div className="px-3 pb-3 bg-background">
                           <div className="flex flex-wrap items-center gap-3 py-3">
                             <BaixaAcaoRegistro entidade="FaturaCartao" registroId={fat.id} descricao={`${c.nome} · ${fat.mes_referencia}`} onSaved={() => loadData(true)} />
                             <span className="text-xs text-muted-foreground">{liquidacao.liquidacao} · Saldo: {formatCurrency(liquidacao.saldo)} · Pago considerado: {formatCurrency(liquidacao.valor_pago)}</span>
                           </div>
-                          <FaturaSeparacao faturaId={fat.id} versao={fat.updated_date}/>
+                          <FaturaSeparacao faturaId={fat.id} versao={fat.updated_date} />
                           {fatLancs.length === 0 ?
-                      <p className="text-xs text-muted-foreground py-2">Nenhum lançamento cadastrado</p> :
+                          <p className="text-xs text-muted-foreground py-2">Nenhum lançamento cadastrado</p> :
 
-                      <>
+                          <>
                               <div className="flex gap-1.5 mt-2 mb-2">
                                 <div className="bg-blue-50 border border-blue-100 rounded px-2 py-1 text-[10px] flex-1">
                                   <p className="text-blue-600 font-semibold">Empresarial</p>
@@ -516,23 +516,23 @@ export default function Cartoes() {
                               <CategoriaBreakdown lancamentos={validos} />
 
                               <div className="mt-4">
-                                <LancamentosEditableTable lancamentos={despesasParaTabela} onReload={()=>loadData(true)} onPatch={patchLancamento} />
+                                <LancamentosEditableTable lancamentos={despesasParaTabela} onReload={() => loadData(true)} onPatch={patchLancamento} />
                               </div>
 
                               {pagamentos.length > 0 &&
-                        <div className="mt-4 pt-3 border-t border-dashed">
+                            <div className="mt-4 pt-3 border-t border-dashed">
                                   <p className="text-[10px] font-semibold text-muted-foreground uppercase tracking-wider mb-2">
                                     Pagamentos informativos no cartão · não comprovam baixa bancária
                                   </p>
                                   <table className="w-full text-xs text-muted-foreground/70">
                                     <tbody>
                                       {pagamentos.map((l) =>
-                              <tr key={l.id} className="border-b last:border-b-0">
+                                  <tr key={l.id} className="border-b last:border-b-0">
                                           <td className="py-1 whitespace-nowrap w-24">{formatDate(l.data_lancamento)}</td>
                                           <td className="py-1 italic" title={l.estabelecimento}>{l.estabelecimento}</td>
                                           <td className="py-1 text-right tabular-nums">{formatCurrency(l.valor)}</td>
                                         </tr>
-                              )}
+                                  )}
                                       <tr>
                                         <td colSpan={2} className="py-1.5 text-right font-semibold uppercase text-[10px] tracking-wider">Total pagamentos</td>
                                         <td className="py-1.5 text-right font-bold tabular-nums">{formatCurrency(totalPagamentos)}</td>
@@ -540,19 +540,19 @@ export default function Cartoes() {
                                     </tbody>
                                   </table>
                                 </div>
-                        }
+                            }
                             </>
-                      }
+                          }
                         </div>
-                    }
+                        }
                     </div>);
 
-              })
-              }
+                  })
+                  }
             </div>
           </div></BaixasSelecao>);
 
-      })()}
+        })()}
       </>}
 
       <FaturaImageViewer
