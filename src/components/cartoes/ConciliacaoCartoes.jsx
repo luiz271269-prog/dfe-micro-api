@@ -21,11 +21,11 @@ export default function ConciliacaoCartoes({ lancamentos, selectedMonth, isAnnua
   useEffect(() => {
     async function carregarReferencias() {
       const faturasData = await base44.entities.FaturaCartao.list('-data_vencimento', 300);
-      const ids = [...new Set(faturasData.map(f => f.conta_cartao_id).filter(Boolean))];
+      const ids = [...new Set(faturasData.map((f) => f.conta_cartao_id).filter(Boolean))];
       const paginas = [];
       for (let i = 0; i < ids.length; i += 100) {
         const query = { id: { $in: ids.slice(i, i + 100) } };
-        paginas.push(lerPaginasRegistros(options => base44.entities.ContaCartao.filter(query, options)));
+        paginas.push(lerPaginasRegistros((options) => base44.entities.ContaCartao.filter(query, options)));
       }
       setCartoes((await Promise.all(paginas)).flat());
       setFaturas(faturasData);
@@ -72,14 +72,14 @@ export default function ConciliacaoCartoes({ lancamentos, selectedMonth, isAnnua
   0;
 
   const items = [
-    { label: 'Compras (estoque/revenda)', key: 'estoque', bg: 'bg-emerald-50', border: 'border-emerald-300', text: 'text-emerald-700', activeBg: 'bg-emerald-100' },
-    { label: 'Despesas fixas/variáveis', key: 'despesas', bg: 'bg-blue-50', border: 'border-blue-300', text: 'text-blue-700', activeBg: 'bg-blue-100' },
-    { label: 'Impostos (vendas + folha)', key: 'impostos', bg: 'bg-red-50', border: 'border-red-300', text: 'text-red-700', activeBg: 'bg-red-100' },
-    { label: 'Folha', key: 'folha', bg: 'bg-indigo-50', border: 'border-indigo-300', text: 'text-indigo-700', activeBg: 'bg-indigo-100' },
-    { label: 'Obras / Reformas', key: 'obras', bg: 'bg-orange-50', border: 'border-orange-300', text: 'text-orange-700', activeBg: 'bg-orange-100' },
-    { label: 'Pró-labore', key: 'pro_labore', bg: 'bg-purple-50', border: 'border-purple-300', text: 'text-purple-700', activeBg: 'bg-purple-100' },
-    { label: 'Pendente de classificação', key: 'nao_classificado', bg: 'bg-amber-50', border: 'border-amber-300', text: 'text-amber-700', activeBg: 'bg-amber-100' },
-  ];
+  { label: 'Compras (estoque/revenda)', key: 'estoque', bg: 'bg-emerald-50', border: 'border-emerald-300', text: 'text-emerald-700', activeBg: 'bg-emerald-100' },
+  { label: 'Despesas fixas/variáveis', key: 'despesas', bg: 'bg-blue-50', border: 'border-blue-300', text: 'text-blue-700', activeBg: 'bg-blue-100' },
+  { label: 'Impostos (vendas + folha)', key: 'impostos', bg: 'bg-red-50', border: 'border-red-300', text: 'text-red-700', activeBg: 'bg-red-100' },
+  { label: 'Folha', key: 'folha', bg: 'bg-indigo-50', border: 'border-indigo-300', text: 'text-indigo-700', activeBg: 'bg-indigo-100' },
+  { label: 'Obras / Reformas', key: 'obras', bg: 'bg-orange-50', border: 'border-orange-300', text: 'text-orange-700', activeBg: 'bg-orange-100' },
+  { label: 'Pró-labore', key: 'pro_labore', bg: 'bg-purple-50', border: 'border-purple-300', text: 'text-purple-700', activeBg: 'bg-purple-100' },
+  { label: 'Pendente de classificação', key: 'nao_classificado', bg: 'bg-amber-50', border: 'border-amber-300', text: 'text-amber-700', activeBg: 'bg-amber-100' }];
+
 
 
   const filteredLancs = activeKey ?
@@ -108,7 +108,7 @@ export default function ConciliacaoCartoes({ lancamentos, selectedMonth, isAnnua
       }
 
       {/* Grid de cards lado a lado */}
-      <div className="grid grid-cols-2 md:grid-cols-4 xl:grid-cols-7 gap-2 px-4">
+      <div className="grid grid-cols-2 md:grid-cols-4 xl:grid-cols-7 gap-2 px-4 hidden">
         {items.map((item) => {
           const value = classificacao[item.key] || 0;
           const pct = total > 0 ? (value / total * 100).toFixed(1) : '0.0';
