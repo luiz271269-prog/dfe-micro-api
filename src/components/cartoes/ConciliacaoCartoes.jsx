@@ -108,31 +108,31 @@ export default function ConciliacaoCartoes({ lancamentos, selectedMonth, isAnnua
       }
 
       {/* Grid de cards lado a lado */}
-      <div className="grid grid-cols-2 md:grid-cols-4 xl:grid-cols-7 gap-2 px-4 hidden">
-        {items.map((item) => {
-          const value = classificacao[item.key] || 0;
-          const pct = total > 0 ? (value / total * 100).toFixed(1) : '0.0';
-          const isActive = activeKey === item.key;
+      
 
-          return (
-            <button
-              key={item.key}
-              onClick={() => setActiveKey(isActive ? null : item.key)}
-              className={`rounded-lg border p-2.5 text-left transition-all hover:shadow-md ${
-              isActive ?
-              `${item.activeBg} ${item.border} ring-2 ring-offset-1 ring-current` :
-              `${item.bg} ${item.border} hover:opacity-90`}`
-              }>
-              
-              <p className={`text-[10px] font-semibold ${item.text} mb-1 leading-tight`}>{item.label}</p>
-              <p className={`text-sm font-bold ${item.text} leading-tight`}>{formatCurrency(value)}</p>
-              {value > 0 &&
-              <p className={`text-[9px] ${item.text} opacity-70 mt-0.5`}>{pct}%</p>
-              }
-            </button>);
 
-        })}
-      </div>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+      
 
 
 
