@@ -334,7 +334,7 @@ export default function Cartoes() {
         <DeduplicarCartoesButton onDone={loadData} />
         <ReparoCartoesButton onComplete={loadData} />
         <BaixaManualButton registros={filteredFaturas.map((f) => ({ tipo: 'FaturaCartao', id: f.id, descricao: `Fatura ${f.mes_referencia} · ${formatCurrency(f.valor_total)}` }))} onSaved={() => loadData(true)}>Baixar / conciliar</BaixaManualButton>
-        <Button onClick={() => setShowFaturaForm(true)} className="gap-2 hidden"><Plus className="w-4 h-4" /> Nova Fatura</Button>
+        
       </PageHeader>
 
       <Tabs value={aba} onValueChange={setAba} className="mb-5">
@@ -355,7 +355,7 @@ export default function Cartoes() {
         <button type="button" className="text-left" onClick={() => setDetalheTotal('ativos')} aria-label="Ver lançamentos dos cartões ativos"><GradientCard title="Cartões Ativos" value={cartoes.filter((c) => c.is_ativo).length} sub={`${cartoes.length} cadastrados · Ver lançamentos`} icon={CreditCard} gradient="blue" /></button>
       </div>
 
-      <p className="mb-5 text-xs text-muted-foreground hidden">Clique nos totais para investigar e comparar lançamentos e documentos. Abra uma fatura no calendário para editar e acessar as ações de pagamento. Documento vinculado identifica a compra ou despesa; não significa que a fatura foi paga. O calendário é controlado pelo mês de vencimento: cada fatura aparece na sua própria data, mesmo quando o mês de referência é diferente.</p>
+      
 
       {detalheTotal && <CartoesTotaisDialog key={`${detalheTotal}-${selectedMonth}-${isAnnual}`} modo={detalheTotal} mes={selectedMonth} anual={isAnnual} fechar={() => setDetalheTotal(null)} />}
 

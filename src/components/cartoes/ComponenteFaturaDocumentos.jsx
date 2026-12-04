@@ -7,7 +7,7 @@ export default function ComponenteFaturaDocumentos({ documentos = [], situacao }
   const { opcoes: categorias } = useCadastroClassificacao('categoria');
   const { opcoes: origens } = useCadastroClassificacao('origem');
   const { opcoes: tipos } = useCadastroClassificacao('tipo');
-  if (!documentos.length) return <p className="text-muted-foreground mt-2 hidden">Nenhum compromisso vinculado localizado nesta consulta. Não foram inferidos vínculos por semelhança.</p>;
+  if (!documentos.length) return null;
   return <div className="mt-2 space-y-2"><ul className="space-y-2 border-l border-border pl-2">{documentos.map((doc) => <li key={`${doc.entidade}-${doc.id}`} className="space-y-1">
     <p className="font-medium"><Link to={rota(doc)} className="text-primary underline">{ORIGENS[doc.entidade]?.nome || doc.entidade}{doc.numero ? ` ${doc.numero}` : ''}</Link> · {doc.descricao}</p>
     {doc.fornecedor && <p>{doc.fornecedor}</p>}
