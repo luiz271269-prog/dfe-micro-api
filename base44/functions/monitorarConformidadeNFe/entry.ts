@@ -6,6 +6,9 @@ import { createClientFromRequest } from 'npm:@base44/sdk@0.8.34';
 
 const SCORE_LIMITE = 60;
 
+// Campos vindos do XML da NF-e são controlados pelo emitente: escapados antes de ir ao e-mail.
+const esc = (v) => String(v ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+
 function classificarDivergencias(analise) {
   const divergenciasFiscais = analise.divergencias_fiscais || [];
   const divergencias = analise.divergencias || [];
@@ -76,12 +79,12 @@ function montarEmail(analise, categorias, detalhes) {
     sem_pedido: 'Sem pedido correspondente',
   };
   const categoriasFmt = categorias.map(c => `• ${labels[c] || c}`).join('\n');
-  const detalhesFmt = detalhes.slice(0, 10).map(d => `  - [${d.tipo}] ${d.produto}: ${d.descricao}`).join('\n');
+  const detalhesFmt = detalhes.slice(0, 10).map(d => `  - [${d.tipo}] ${esc(d.produto)}: ${esc(d.descricao)}`).join('\n');
 
   return `Alerta de Conformidade Fiscal — NeuralFin
 
-NF-e ${analise.numero_nota || '—'} · ${analise.emitente_nome || '—'}
-Data de emissão: ${analise.data_emissao || '—'}
+NF-e ${esc(analise.numero_nota || '—')} · ${esc(analise.emitente_nome || '—')}
+Data de emissão: ${esc(analise.data_emissao || '—')}
 Valor total: R$ ${(analise.valor_total || 0).toFixed(2)}
 Score de conformidade: ${analise.score_conformidade || 0}/100
 
@@ -176,11 +179,15 @@ Deno.serve(async (req) => {
     try {
       // Buscar admins da app
       const admins = await base44.asServiceRole.entities.User.filter({ role: 'admin' });
-      const destinatario = admins?.[0]?.email || analise.created_by;
+      let destinatario = admins?.[0]?.email || null;
+      if (!destinatario && analise.created_by_id) {
+        const criador = await base44.asServiceRole.entities.User.get(analise.created_by_id).catch(() => null);
+        destinatario = criador?.email || null;
+      }
       if (destinatario && !notif.email_enviado) {
         await base44.asServiceRole.integrations.Core.SendEmail({
           to: destinatario,
-          subject: `[NeuralFin] ⚠ Conformidade Fiscal — NF-e ${analise.numero_nota} (score ${score})`,
+          subject: `[NeuralFin] ⚠ Conformidade Fiscal — NF-e ${esc(analise.numero_nota)} (score ${score})`,
           body: montarEmail(analise, categorias, detalhes),
           from_name: 'NeuralFin Conformidade',
         });
@@ -202,7 +209,7 @@ Deno.serve(async (req) => {
       email_enviado: emailEnviado,
     });
   } catch (error) {
-    console.error('Erro monitorarConformidadeNFe:', error);
-    return Response.json({ error: error.message, stack: error.stack }, { status: 500 });
+    console.error('Erro monitorarConformidadeNFe:', error?.stack || error?.message);
+    return Response.json({ error: error.message }, { status: 500 });
   }
 });

@@ -245,6 +245,7 @@ Deno.serve(async (req) => {
 
     return Response.json({ success: true, stats, cobertura });
   } catch (error) {
-    return Response.json({ error: error.message, stack: error.stack }, { status: 500 });
+    console.error('Erro migrarParaVinculoExtrato:', error?.stack || error?.message);
+    return Response.json({ error: error.message }, { status: 500 });
   }
 });

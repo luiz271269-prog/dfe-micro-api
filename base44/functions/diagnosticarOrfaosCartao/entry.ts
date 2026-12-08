@@ -12,6 +12,10 @@ Deno.serve(async (req) => {
     const base44 = createClientFromRequest(req);
     const user = await base44.auth.me();
     if (!user) return Response.json({ error: 'Unauthorized' }, { status: 401 });
+    // Manutenção sobre toda a base de cartões: exige admin antes de qualquer leitura com service role.
+    if (user.role !== 'admin') {
+      return Response.json({ error: 'Forbidden — admin only' }, { status: 403 });
+    }
 
     let body = {};
     try { body = await req.json(); } catch { /* sem body */ }
@@ -56,10 +60,6 @@ Deno.serve(async (req) => {
         exemplos_reassociar: reassociaveis.slice(0, 30),
         exemplos_ambiguos: ambiguos.slice(0, 20),
       });
-    }
-
-    if (user.role !== 'admin') {
-      return Response.json({ error: 'Forbidden — admin only para apply' }, { status: 403 });
     }
 
     let acoes = 0, erros = 0;

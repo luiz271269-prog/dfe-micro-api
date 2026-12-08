@@ -325,6 +325,7 @@ Deno.serve(async (req) => {
       total_produtos_analisados: produtosImpacto.length,
     });
   } catch (error) {
-    return Response.json({ error: error.message, stack: error.stack }, { status: 500 });
+    console.error('Erro consolidarDRETributario:', error?.stack || error?.message);
+    return Response.json({ error: error.message }, { status: 500 });
   }
 });

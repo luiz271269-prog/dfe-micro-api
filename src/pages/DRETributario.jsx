@@ -7,6 +7,7 @@ import PageHeader from '../components/shared/PageHeader';
 import MonthNavigator from '../components/shared/MonthNavigator';
 import DASAlertBar from '../components/dre/DASAlertBar';
 import { formatCurrency } from '../lib/formatters';
+import { protegerCelula } from '@/lib/csvSeguro';
 
 import TabelaDemonstrativo from '@/components/dre/TabelaDemonstrativo';
 import linhasTributarias from '@/components/dre/linhasTributarias';
@@ -54,7 +55,7 @@ export default function DRETributario() {
         p.custo_efetivo.toFixed(2), p.impacto_tributario_percentual.toFixed(2),
       ]),
     ];
-    const csv = linhas.map(r => r.map(c => `"${String(c).replace(/"/g, '""')}"`).join(',')).join('\n');
+    const csv = linhas.map(r => r.map(protegerCelula).join(',')).join('\n');
     const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');

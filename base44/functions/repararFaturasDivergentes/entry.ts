@@ -11,6 +11,10 @@ Deno.serve(async (req) => {
     const base44 = createClientFromRequest(req);
     const user = await base44.auth.me();
     if (!user) return Response.json({ error: 'Unauthorized' }, { status: 401 });
+    // Manutenção sobre toda a base de faturas: exige admin antes de qualquer leitura com service role.
+    if (user.role !== 'admin') {
+      return Response.json({ error: 'Forbidden — admin only' }, { status: 403 });
+    }
 
     let body = {};
     try { body = await req.json(); } catch { /* sem body */ }
@@ -52,10 +56,6 @@ Deno.serve(async (req) => {
         para_reparar: reparos.length,
         reparos: reparos.slice(0, 100),
       });
-    }
-
-    if (user.role !== 'admin') {
-      return Response.json({ error: 'Forbidden — admin only para apply' }, { status: 403 });
     }
 
     let atualizados = 0, erros = 0;

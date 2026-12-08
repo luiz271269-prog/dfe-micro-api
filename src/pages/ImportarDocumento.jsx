@@ -675,7 +675,7 @@ export default function ImportarDocumento() {
                               <PapelArquivo tipo={dt.id} compacto />
                               {lastImports[dt.id] ?
                             <span className="text-[10px] text-muted-foreground block truncate">
-                                  {new Date(lastImports[dt.id].created_date).toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', year: '2-digit', hour: '2-digit', minute: '2-digit' })} · {lastImports[dt.id].created_by?.split('@')[0] || '—'} · {lastImports[dt.id].success_count ?? 0} registros
+                                  {new Date(lastImports[dt.id].created_date).toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', year: '2-digit', hour: '2-digit', minute: '2-digit' })} · {lastImports[dt.id].success_count ?? 0} registros
                                 </span> :
 
                             <span className="text-[10px] text-muted-foreground/50 block">Sem importação recente</span>
