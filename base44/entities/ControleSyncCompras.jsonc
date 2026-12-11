@@ -1,0 +1,41 @@
+{
+  "name": "ControleSyncCompras",
+  "type": "object",
+  "properties": {
+    "rotina": {
+      "type": "string"
+    },
+    "ocupado_ate": {
+      "type": "string"
+    },
+    "token": {
+      "type": "string"
+    }
+  },
+  "required": [
+    "rotina",
+    "ocupado_ate"
+  ],
+  "rls": {
+    "create": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "read": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "update": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "delete": {
+      "user_condition": {
+        "role": "admin"
+      }
+    }
+  }
+}
