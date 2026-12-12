@@ -62,7 +62,7 @@ function consolidarContasAbertas({ despesas, tributos, faturas, cartoes, compras
   });
   // Compras (estoque/revenda) — origem própria, não é despesa operacional
   compras
-    .filter(c => ['pendente', 'parcial', 'nao_identificado'].includes(c.status_pagamento) && !evaporou(c))
+    .filter(c => ['pendente', 'parcial', 'nao_identificado'].includes(c.status_pagamento) && !evaporou(c) && !(c.pedido_central_id && c.forma_pagamento === 'cartao'))
     .forEach(c => {
       const aberto = (c.valor_total || 0) - (c.valor_pago || 0);
       if (aberto <= 0.01) return;

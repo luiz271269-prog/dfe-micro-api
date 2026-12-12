@@ -52,7 +52,7 @@ export default async function(req) {
     ]);
 
     const comprasAbertas = compras.filter(c =>
-      c.status_pagamento !== 'pago' && !c.lancamento_bancario_id && !c.lancamento_cartao_id
+      c.status_pagamento !== 'pago' && !c.lancamento_bancario_id && !c.lancamento_cartao_id && !(c.pedido_central_id && c.forma_pagamento === 'cartao')
     );
 
     // Agrupa por nota (fornecedor + numero_nota) — pagamento geralmente é da nota inteira

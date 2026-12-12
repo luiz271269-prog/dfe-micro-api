@@ -1,8 +1,9 @@
 const vazio = campo => ({ $or: [{ [campo]: { $exists: false } }, { [campo]: null }, { [campo]: { $regex: '^\\s*$' } }] });
 const preenchido = campo => ({ [campo]: { $regex: '\\S' } });
 export const compraDireta = { $and: [vazio('lancamento_cartao_id'), { forma_pagamento: { $ne: 'cartao' } }] };
-export const compraIdentificada = { $and: [preenchido('numero_nota'), preenchido('data_vencimento')] };
-const semIdentificacao = { $or: [vazio('numero_nota'), vazio('data_vencimento')] };
+const parcelaCentral = { $and: [preenchido('pedido_central_id'), { descricao_produto: { $regex: '— parcela [0-9]+/[0-9]+[)]$' } }] };
+export const compraIdentificada = { $and: [{ $or: [preenchido('numero_nota'), parcelaCentral] }, preenchido('data_vencimento')] };
+const semIdentificacao = { $or: [{ $and: [vazio('numero_nota'), { $nor: [parcelaCentral] }] }, vazio('data_vencimento')] };
 const abertos = ['pendente', 'parcial', 'nao_identificado'];
 export const categoriasCompra = {
   incompleto: { $and: [compraDireta, semIdentificacao] },

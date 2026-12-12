@@ -15,6 +15,7 @@ export async function baixarBancoGeral(db,body) {
     const valor=dinheiroBaixa(body.valor_alocado),atual=vs.find(v=>v.entidade_tipo===tipo&&v.entidade_id===id);
     if(!remover&&atual){if(Math.abs(atual.valor_alocado-valor)>0.001)throw new Error('Vínculo já existe com outro valor.');return {success:true,idempotente:true,vinculo:atual};}
     if(!remover){
+      if(tipo==='ItemCompra'&&r.pedido_central_id&&r.forma_pagamento==='cartao')throw new Error('A parcela de cartão só pode ser baixada pela fatura paga integralmente.');
       if(!(valor>0)||!(l.valor<0)||l.alerta_duplicidade||l.duplicidade_ref||l.status_conciliacao==='ignorar'||['transferencia','interno','aplicacoes','resgates'].includes(l.categoria))throw new Error('Débito inválido ou bloqueado para baixa.');
       if(r.lancamento_cartao_id||r.pagamentos_manuais?.length||Number(r.valor_pago||0)>soma(vd)+0.01)throw new Error('Outro pagamento ou cartão já associado. Reabra a declaração antes de conciliar.');
       if((['pago','paga_total'].includes(r.status)||r.status_pagamento==='pago')&&!vd.length)throw new Error('Documento já quitado, sem vínculo disponível para esta conciliação.');
