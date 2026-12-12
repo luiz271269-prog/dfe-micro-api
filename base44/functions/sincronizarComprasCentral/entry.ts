@@ -7,9 +7,9 @@ export default async function(req) {
     const client=createClientFromRequest(req),user=await client.auth.me().catch(e=>e.status===401?null:Promise.reject(e));
     if(!user)return Response.json({error:'Não autenticado'},{status:401});
     if(user.role!=='admin')return Response.json({error:'Restrito a administradores'},{status:403});
-    const b=await req.json().catch(()=>({})), aplicar=b.acao==='sincronizar'&&b.dry_run!==true;
+    const b=await req.json().catch(()=>({})), aplicar=b?.aplicar===true;
     const db=client.asServiceRole.entities;
-    const migrar=!aplicar&&b.prever_migracao===true;
+    const migrar=true;
     const controle=db.ControleSyncCompras,token=crypto.randomUUID();let id;
     if(aplicar){const page=await controle.filter({rotina:'cotacoes'},{limit:2});if(page.items.length!==1)throw new Error('Controle de execução ausente ou duplicado');id=page.items[0].id;
       await controle.updateMany({id,ocupado_ate:{$lt:new Date().toISOString()}},{$set:{token,ocupado_ate:new Date(Date.now()+360000).toISOString()}});

@@ -6,6 +6,11 @@
       "type": "string",
       "title": "Nome do Cart\u00e3o"
     },
+    "cartao_final": {
+      "type": "string",
+      "title": "Final do cart\u00e3o",
+      "pattern": "^[0-9]{4}$"
+    },
     "bandeira": {
       "type": "string",
       "title": "Bandeira"

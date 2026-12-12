@@ -34,6 +34,7 @@ import RevisaoObrasFaturas from '@/components/contas-pagar/RevisaoObrasFaturas';
 import LinhasTipoRevisar from '@/components/cartoes/LinhasTipoRevisar';
 import CartoesTotaisDialog from '@/components/cartoes/CartoesTotaisDialog';
 import FiltrosCartoes, { FILTROS_VAZIOS } from '@/components/cartoes/FiltrosCartoes';
+import FinalCartao from '@/components/cartoes/FinalCartao';
 import ComposicaoDRECartoes from '@/components/cartoes/ComposicaoDRECartoes';
 
 import BaixaManualButton from '@/components/shared/BaixaManualButton';
@@ -428,6 +429,7 @@ export default function Cartoes() {
                 <span className="text-sm font-bold truncate">{c.nome}</span>
                 <span className="text-[10px] text-muted-foreground truncate">{c.bandeira} · dia {c.dia_vencimento} · {c.conta_bancaria_pagamento}</span>
               </div>
+              <FinalCartao key={c.id} card={c} onSaved={() => loadData(true)} />
               <button
                     onClick={() => {setExpandedCard(null);setExpandedFatura(null);}}
                     className="text-xs text-muted-foreground hover:text-foreground px-2 py-1 rounded hover:bg-muted">
