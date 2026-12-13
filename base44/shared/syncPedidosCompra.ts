@@ -1,3 +1,4 @@
+import { historico, fecharHistorico, legadosMigracao } from './fechamentoCompras.ts';
 import { lerCompleto } from './conciliacaoLeitura.ts';
 import { cents, chave, selecionar, planejarParcelas } from './parcelasSync.ts';
 
@@ -33,6 +34,20 @@ export async function sincronizarPedidos(db,pedidos,aplicar,migrar=false){
   for(const x of compras){if(!locais.has(x.pedido_central_id))locais.set(x.pedido_central_id,[]);locais.get(x.pedido_central_id).push(x);}
   const ativos=selecionar(pedidos,locais,r), planos=new Map(), novos=[], mudancas=[], excluir=[], baixar=[];
   const refs=await referencias(db,compras.filter(x=>!travado(x)).map(x=>x.id));
+  const legados=legadosMigracao(locais,x=>travado(x)||refs.has(x.id));
+  r.legados=legados.map(x=>x.pedido_central_id);
+  excluir.push(...legados);
+  const antigos=new Set(), recentes=new Set();
+  for(const p of pedidos){
+    const n=String(p.numero_pedido||'').trim();
+    (historico(p.data_pedido)?antigos:recentes).add(n);
+  }
+  for(const n of recentes)antigos.delete(n);
+  for(const [n,rows] of locais){
+    if(!recentes.has(n)&&rows.length&&rows.every(x=>historico(x.data_emissao)))antigos.add(n);
+    if(antigos.has(n))fecharHistorico(rows,mudancas,r);
+  }
+  r.pendencias=r.pendencias.filter(x=>!antigos.has(x.pedido));
   const ids=compras.map(x=>x.lancamento_cartao_id).filter(Boolean), faturas=new Map(bills.map(b=>[b.id,b])), vinculadas=new Map();
   for(let i=0;i<ids.length;i+=100){
     const charges=await lerCompleto(db,'LancamentoCartao',{id:{$in:ids.slice(i,i+100)}},['id','fatura_id','item_compra_id','valor','tipo_linha']);
@@ -40,6 +55,10 @@ export async function sincronizarPedidos(db,pedidos,aplicar,migrar=false){
   }
   for(const p of ativos){
     const n=p.numero_pedido, rows=locais.get(n)||[], pendente=motivo=>r.pendencias.push({pedido:n,motivo});
+    const antigo=historico(p.data_pedido);
+    const pagoOrigem=String(p.status_pagamento||'').trim().toLowerCase()==='pago';
+    if(antigo&&rows.length)continue;
+    if(pagoOrigem&&rows.length&&rows.every(x=>x.status_pagamento==='pago'))continue;
     // Um vínculo direto identifica a fatura real, inclusive quando o pedido não informa o final.
     if(rows.length===1 && rows[0].lancamento_cartao_id){
       const x=rows[0], c=vinculadas.get(x.lancamento_cartao_id), b=faturas.get(c?.fatura_id);
@@ -56,7 +75,9 @@ export async function sincronizarPedidos(db,pedidos,aplicar,migrar=false){
       continue;
     }
     const parcelas=planejarParcelas(p,rows,cards,bills);
-    if(typeof parcelas==='string'){pendente(parcelas);continue;}
+    if(typeof parcelas==='string'){if(!antigo)pendente(parcelas);continue;}
+    if(antigo)for(const parcela of parcelas)parcela.quitada=true;
+    if(pagoOrigem&&rows.some(x=>x.status_pagamento==='pago')&&rows.some(x=>x.status_pagamento!=='pago')){pendente('Parcelas pagas preservadas');continue;}
     if(parcelas.reduce((s,x)=>s+cents(x.item.valor_total),0)!==cents(p.valor_total))throw new Error('Soma de parcelas divergente');
     const cartao=parcelas[0].item.forma_pagamento==='cartao';
     const totais=rows.filter(x=>!ordem(x)&&parcelas.length>1&&cents(x.valor_total)===cents(p.valor_total));
@@ -78,7 +99,7 @@ export async function sincronizarPedidos(db,pedidos,aplicar,migrar=false){
         if(quitada)baixar.push(item);
         continue;
       }
-      const patch={...item,status_pagamento:'pendente',valor_pago:0};
+      const patch={...item,status_pagamento:quitada?'pago':'pendente',valor_pago:quitada?item.valor_total:0};
       if(cartao){patch.status_pagamento=quitada?'pago':'pendente';patch.valor_pago=quitada?item.valor_total:0;
         if(quitada&&x.status_pagamento!=='pago')r.baixas++;
         if(!quitada&&x.status_pagamento==='pago')r.reaberturas++;
@@ -94,6 +115,8 @@ export async function sincronizarPedidos(db,pedidos,aplicar,migrar=false){
 
     for(let i=0;i<mudancas.length;i+=4)await Promise.all(mudancas.slice(i,i+4).map(({x,delta})=>db.ItemCompra.updateMany({id:x.id,updated_date:x.updated_date},{$set:delta})));
     await conferir(db,planos);
+    const fechados=mudancas.filter(({x})=>antigos.has(x.pedido_central_id)).map(({x})=>x.id);
+    if(fechados.length&&await db.ItemCompra.count({id:{$in:fechados},status_pagamento:{$ne:'pago'}}))throw new Error('Falha ao confirmar fechamento histórico');
     if(excluir.length){
       const vinculados=await referencias(db,excluir.map(x=>x.id));
       if(vinculados.size)throw new Error('Novo vínculo encontrado antes da remoção');
